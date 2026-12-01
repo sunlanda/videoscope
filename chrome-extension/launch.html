@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>正在唤起 VideoScope…</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: radial-gradient(120% 90% at 30% 0%, #2b2f52 0%, #14161f 60%);
+        color: #e8eaf2;
+      }
+      .card {
+        width: 380px;
+        padding: 26px 26px 22px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.8);
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .logo {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        background: linear-gradient(140deg, #6d80f8, #7c4ad6);
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+        font-size: 15px;
+        color: #fff;
+      }
+      h1 {
+        font-size: 15px;
+        margin: 0;
+        font-weight: 650;
+      }
+      .sub {
+        margin: 6px 0 0;
+        font-size: 12px;
+        color: #9aa1b8;
+        line-height: 1.6;
+      }
+      .url {
+        margin-top: 14px;
+        padding: 9px 11px;
+        border-radius: 9px;
+        background: rgba(0, 0, 0, 0.28);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        color: #b8bfd4;
+        word-break: break-all;
+        max-height: 72px;
+        overflow: auto;
+      }
+      .actions {
+        margin-top: 16px;
+        display: flex;
+        gap: 8px;
+      }
+      a.btn {
+        flex: 1;
+        text-align: center;
+        padding: 9px 12px;
+        border-radius: 9px;
+        font-size: 12.5px;
+        font-weight: 600;
+        text-decoration: none;
+        color: #fff;
+        background: linear-gradient(140deg, #5b62ee, #7c4ad6);
+      }
+      a.ghost {
+        background: rgba(255, 255, 255, 0.08);
+        color: #cfd4e4;
+      }
+      .hint {
+        margin-top: 14px;
+        font-size: 11.5px;
+        color: #7f879e;
+        line-height: 1.7;
+      }
+      .pulse {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #7c8cff;
+        box-shadow: 0 0 0 0 rgba(124, 140, 255, 0.6);
+        animation: p 1.6s infinite;
+        margin-right: 6px;
+      }
+      @keyframes p {
+        70% {
+          box-shadow: 0 0 0 8px rgba(124, 140, 255, 0);
+        }
+        100% {
+          box-shadow: 0 0 0 0 rgba(124, 140, 255, 0);
+        }
+      }
+      body[data-state='manual'] .auto {
+        display: none;
+      }
+      body:not([data-state='manual']) .manual {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="row">
+        <div class="logo">V</div>
+        <div>
+          <h1>正在唤起 VideoScope</h1>
+          <div class="sub auto"><span class="pulse"></span>浏览器会询问是否打开外部应用，选「打开」</div>
+          <div class="sub manual">没有自动打开？点下面的按钮，或确认已安装 VideoScope</div>
+        </div>
+      </div>
+
+      <div class="url" id="u"></div>
+
+      <div class="actions">
+        <a class="btn" id="open" href="#">打开 VideoScope</a>
+        <a class="btn ghost" id="close" href="#">关闭此页</a>
+      </div>
+
+      <div class="hint">
+        首次使用需要允许打开 <b>videoscope://</b> 链接。若系统提示「找不到应用」，说明 VideoScope 还没装到「应用程序」里。
+      </div>
+    </div>
+
+    <script src="launch.js"></script>
+  </body>
+</html>

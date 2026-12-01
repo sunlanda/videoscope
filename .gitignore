@@ -1,0 +1,15 @@
+node_modules
+out
+release
+.DS_Store
+*.log
+.env
+scripts/.verify.cjs
+scripts/.e2e.cjs
+scripts/.tune*.cjs
+scripts/.fmt-check.cjs
+scripts/.fmt.cjs
+
+# 本地临时产物（曾因命令参数误写生成在根目录）
+--disable-software-rasterizer
+/index.js

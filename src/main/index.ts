@@ -1,0 +1,301 @@
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell } from 'electron'
+import path from 'node:path'
+import type { EngineProbe, ModelDownloadState, ProgressEvent } from '@shared/types'
+import { getSettings, saveSettings } from './settings'
+import { cleanCache, dirs, setDataRoot, storageStats } from './storage'
+import { checkFfmpeg, checkFfprobe, MEDIA_EXT } from './media'
+import { checkFasterWhisper, checkWhisperCpp, listModels } from './whisper'
+import { expandUrl, ytdlpStatus, workdirFor } from './online'
+import { probeOllama } from './llm'
+import { tasks } from './tasks'
+import { exportTranscript, getTranscript, listTranscripts, removeTranscript, saveTranscript } from './transcripts'
+import {
+  addItems,
+  createCollection,
+  listCollections,
+  removeCollection,
+  removeItem,
+  updateCollection
+} from './collections'
+import { ask, buildIndex, collectionStats } from './rag'
+import { downloadModel, listModelStates, onModelProgress } from './models'
+import { clearPosterCache, makePoster, posterDataUrl } from './poster'
+import { parseDeepLink } from './deeplink'
+
+let win: BrowserWindow | null = null
+
+/** 启动前就收到的深链（Chrome 插件唤起），等窗口好了再处理 */
+let pendingLink: string | null = null
+
+const PROTOCOL = 'videoscope'
+
+/** Finder / Dock / 窗口 / 应用内品牌区共用同一份 logo */
+const APP_ICON = nativeImage.createFromPath(path.join(__dirname, '../../resources/icon.png'))
+
+function handleDeepLink(raw: string): void {
+  const input = parseDeepLink(raw)
+  if (!input) return
+  if (!win) {
+    pendingLink = raw
+    return
+  }
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+  tasks.create([
+    {
+      kind: 'online',
+      source: input.url,
+      title: input.title,
+      meta: { videoUrl: input.url }
+    }
+  ])
+  win.webContents.send('app:deepLink', input)
+}
+
+function registerProtocol(): void {
+  try {
+    if (process.defaultApp) {
+      // 开发模式下 electron 可执行文件需要带上项目路径
+      if (process.argv.length >= 2) {
+        app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [path.resolve(process.argv[1])])
+      }
+    } else {
+      app.setAsDefaultProtocolClient(PROTOCOL)
+    }
+  } catch {}
+}
+
+// macOS 的深链在 app ready 之前就可能到达
+app.on('open-url', (e, url) => {
+  e.preventDefault()
+  handleDeepLink(url)
+})
+
+function send(channel: string, payload: unknown): void {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
+}
+
+function createWindow(): void {
+  win = new BrowserWindow({
+    width: 1380,
+    height: 900,
+    minWidth: 1080,
+    minHeight: 720,
+    show: false,
+    backgroundColor: '#f5f6f8',
+    title: 'VideoScope',
+    ...(APP_ICON.isEmpty() ? {} : { icon: APP_ICON }),
+    webPreferences: {
+      preload: path.join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false
+    }
+  })
+
+  win.once('ready-to-show', () => win?.show())
+
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    shell.openExternal(url)
+    return { action: 'deny' }
+  })
+
+  const devUrl = process.env['ELECTRON_RENDERER_URL']
+  if (devUrl && !app.isPackaged) {
+    void win.loadURL(devUrl)
+  } else {
+    void win.loadFile(path.join(__dirname, '../renderer/index.html'))
+  }
+}
+
+/* ------------------------------ 引擎探测缓存 ------------------------------ */
+
+let probeCache: { at: number; data: EngineProbe } | null = null
+
+async function runProbe(force = false): Promise<EngineProbe> {
+  if (!force && probeCache && Date.now() - probeCache.at < 15_000) return probeCache.data
+  const [ffmpeg, ffprobe, whispercpp, fasterwhisper, ytdlp, ollama] = await Promise.all([
+    checkFfmpeg(),
+    checkFfprobe(),
+    checkWhisperCpp(),
+    checkFasterWhisper(),
+    ytdlpStatus(),
+    probeOllama()
+  ])
+  const data: EngineProbe = {
+    ffmpeg,
+    ffprobe,
+    whispercpp,
+    fasterwhisper,
+    ytdlp,
+    ollama,
+    models: await listModels()
+  }
+  probeCache = { at: Date.now(), data }
+  return data
+}
+
+/* --------------------------------- IPC --------------------------------- */
+
+function registerIpc(): void {
+  ipcMain.handle('settings:get', () => getSettings())
+  ipcMain.handle('settings:save', (_e, patch) => {
+    const next = saveSettings(patch)
+    if (next.dataDir) setDataRoot(next.dataDir)
+    probeCache = null
+    return next
+  })
+
+  ipcMain.handle('dialog:pickMedia', async () => {
+    const r = await dialog.showOpenDialog({
+      title: '选择视频 / 音频文件（可多选）',
+      properties: ['openFile', 'multiSelections'],
+      filters: [
+        { name: '音视频文件', extensions: MEDIA_EXT.map((e) => e.replace('.', '')) },
+        { name: '全部文件', extensions: ['*'] }
+      ]
+    })
+    return r.canceled ? [] : r.filePaths
+  })
+
+  ipcMain.handle('dialog:pickFile', async (_e, title: string, filters) => {
+    const r = await dialog.showOpenDialog({
+      title,
+      properties: ['openFile'],
+      filters: filters?.length ? filters : [{ name: '全部文件', extensions: ['*'] }]
+    })
+    return r.canceled ? null : r.filePaths[0]
+  })
+
+  ipcMain.handle('dialog:pickDir', async () => {
+    const r = await dialog.showOpenDialog({ properties: ['openDirectory', 'createDirectory'] })
+    return r.canceled ? null : r.filePaths[0]
+  })
+
+  ipcMain.handle('engines:probe', (_e, force?: boolean) => runProbe(!!force))
+
+  ipcMain.handle('tasks:list', () => tasks.list())
+  ipcMain.handle('tasks:create', (_e, inputs) => tasks.create(inputs))
+  ipcMain.handle('tasks:cancel', (_e, id: string) => tasks.cancel(id))
+  ipcMain.handle('tasks:retry', (_e, id: string) => tasks.retry(id))
+  ipcMain.handle('tasks:remove', (_e, id: string) => tasks.remove(id))
+  ipcMain.handle('tasks:clearFinished', () => tasks.clearFinished())
+  ipcMain.handle('tasks:expand', (_e, url: string) => expandUrl(url))
+  ipcMain.handle('tasks:thumb', async (_e, id: string) => {
+    const hit = posterDataUrl(id)
+    if (hit) return hit
+    const t = tasks.get(id)
+    if (!t) return null
+    try {
+      const p = await makePoster({
+        taskId: id,
+        kind: t.kind,
+        source: t.source,
+        durationSec: t.durationSec,
+        thumbUrl: t.meta?.thumbnail,
+        workdir: workdirFor(id),
+        onLog: () => {}
+      })
+      if (p) tasks.setPoster(id, p)
+    } catch {}
+    clearPosterCache()
+    return posterDataUrl(id)
+  })
+
+  ipcMain.handle('transcripts:list', () => listTranscripts())
+  ipcMain.handle('transcripts:get', (_e, id: string) => getTranscript(id))
+  ipcMain.handle('transcripts:remove', (_e, id: string) => removeTranscript(id))
+  ipcMain.handle('transcripts:rename', (_e, id: string, title: string) => {
+    const t = getTranscript(id)
+    if (!t) return null
+    t.title = title.slice(0, 160)
+    return saveTranscript(t)
+  })
+  ipcMain.handle('transcripts:export', (_e, id: string, format: 'md' | 'txt' | 'srt') => exportTranscript(id, format))
+
+  ipcMain.handle('collections:list', () => listCollections())
+  ipcMain.handle('collections:create', (_e, name: string, description?: string, persona?: string) =>
+    createCollection(name, description, persona)
+  )
+  ipcMain.handle('collections:update', (_e, id: string, patch) => updateCollection(id, patch))
+  ipcMain.handle('collections:remove', (_e, id: string) => removeCollection(id))
+  ipcMain.handle('collections:addItems', (_e, id: string, tids: string[]) => addItems(id, tids))
+  ipcMain.handle('collections:removeItem', (_e, id: string, tid: string) => removeItem(id, tid))
+  ipcMain.handle('collections:stats', (_e, id: string) => collectionStats(id))
+  ipcMain.handle('collections:buildIndex', async (_e, id: string) => {
+    return buildIndex(id, (ratio, message) => send('index:progress', { collectionId: id, ratio, message }))
+  })
+
+  ipcMain.handle('chat:ask', (_e, input) => ask(input))
+
+  ipcMain.handle('models:list', () => listModelStates())
+  ipcMain.handle('models:download', (_e, name: string) => downloadModel(name))
+
+  ipcMain.handle('shell:openPath', async (_e, p: string) => {
+    if (p) await shell.openPath(p)
+  })
+  ipcMain.handle('shell:showItemInFolder', (_e, p: string) => {
+    if (p) shell.showItemInFolder(p)
+  })
+  ipcMain.handle('shell:openExternal', async (_e, url: string) => {
+    if (/^https?:/i.test(url)) await shell.openExternal(url)
+  })
+
+  ipcMain.handle('app:info', () => ({
+    version: app.getVersion(),
+    dataDir: dirs().root,
+    electron: process.versions.electron,
+    node: process.versions.node
+  }))
+  ipcMain.handle('app:storage', () => storageStats())
+  ipcMain.handle('app:cleanCache', () => {
+    const r = cleanCache()
+    clearPosterCache()
+    return r
+  })
+}
+
+/* -------------------------------- 启动 -------------------------------- */
+
+const gotLock = app.requestSingleInstanceLock()
+if (!gotLock) {
+  app.quit()
+} else {
+  app.on('second-instance', (_e, argv) => {
+    const link = argv.find((a) => a.startsWith(`${PROTOCOL}://`))
+    if (link) handleDeepLink(link)
+    if (win) {
+      if (win.isMinimized()) win.restore()
+      win.focus()
+    }
+  })
+
+  app.whenReady().then(() => {
+    app.setName('VideoScope')
+    // macOS 的 Dock 图标默认取 bundle icon；这里再显式指定一次，确保与窗口/应用内一致
+    if (process.platform === 'darwin' && !APP_ICON.isEmpty()) app.dock?.setIcon(APP_ICON)
+    registerProtocol()
+    getSettings()
+    dirs()
+    registerIpc()
+    tasks.setEmitter((e: ProgressEvent) => send('tasks:event', e))
+    onModelProgress((s: ModelDownloadState) => send('models:progress', s))
+    createWindow()
+
+    // Windows / Linux 冷启动时，深链在 argv 里
+    const cold = process.argv.find((a) => a.startsWith(`${PROTOCOL}://`)) || pendingLink
+    if (cold) {
+      pendingLink = null
+      win?.webContents.once('did-finish-load', () => handleDeepLink(cold))
+    }
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    })
+  })
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit()
+  })
+}
