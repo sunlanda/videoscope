@@ -62,6 +62,11 @@ const api: AppApi = {
   chat: {
     ask: (input) => ipcRenderer.invoke('chat:ask', input)
   },
+  llm: {
+    listModels: (input) => ipcRenderer.invoke('llm:listModels', input),
+    testChat: (input) => ipcRenderer.invoke('llm:testChat', input),
+    testEmbed: (input) => ipcRenderer.invoke('llm:testEmbed', input)
+  },
   models: {
     list: () => ipcRenderer.invoke('models:list'),
     download: (name) => ipcRenderer.invoke('models:download', name),
@@ -84,7 +89,13 @@ const api: AppApi = {
       const handler = (_e: unknown, payload: DeepLinkInput) => cb(payload)
       ipcRenderer.on('app:deepLink', handler)
       return () => ipcRenderer.removeListener('app:deepLink', handler)
-    }
+    },
+    onMenuImport: (cb) => {
+      const handler = (_e: unknown, paths: string[]) => cb(paths)
+      ipcRenderer.on('menu:import', handler)
+      return () => ipcRenderer.removeListener('menu:import', handler)
+    },
+    openDocs: () => ipcRenderer.invoke('app:openDocs')
   }
 }
 

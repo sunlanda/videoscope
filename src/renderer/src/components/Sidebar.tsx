@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   BrainCircuit,
   FolderInput,
   Github,
@@ -9,6 +10,7 @@ import {
   Settings2,
   Sparkles
 } from 'lucide-react'
+import { api } from '../lib/api'
 import { useApp, type PageKey } from '../lib/store'
 import { cn } from '../lib/utils'
 import { Tooltip } from './ui'
@@ -104,6 +106,19 @@ export default function Sidebar() {
       </nav>
 
       <div className="sidebar-foot">
+        {collapsed ? (
+          <Tooltip content="技术文档">
+            <button className="github-link docs-link" onClick={() => void api.app.openDocs()} aria-label="技术文档">
+              <BookOpen size={15} />
+            </button>
+          </Tooltip>
+        ) : (
+          <button className="github-link docs-link" onClick={() => void api.app.openDocs()}>
+            <BookOpen size={15} />
+            <span>技术文档</span>
+          </button>
+        )}
+
         {collapsed ? (
           <Tooltip content="欢迎点赞支持一下～">
             <a className="github-link" href={GITHUB_URL} target="_blank" rel="noreferrer" aria-label="欢迎点赞支持一下～">

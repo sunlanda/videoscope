@@ -15,10 +15,9 @@ import type { TaskCreateInput } from '@shared/types'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import { cn } from '../lib/utils'
+import { isMediaPath, MEDIA_EXTS } from '../lib/media'
 import TaskCard from '../components/TaskCard'
 import { Button, Empty, Stat } from '../components/ui'
-
-const ACCEPT = ['.mp4', '.mov', '.mkv', '.avi', '.webm', '.flv', '.m4v', '.ts', '.mp3', '.m4a', '.wav', '.flac', '.aac', '.ogg', '.opus']
 
 export default function LocalPage() {
   const [drag, setDrag] = useState(false)
@@ -37,7 +36,7 @@ export default function LocalPage() {
   const done = local.filter((t) => t.status === 'done').length
 
   const enqueue = async (paths: string[]) => {
-    const valid = paths.filter((p) => ACCEPT.some((e) => p.toLowerCase().endsWith(e)))
+    const valid = paths.filter(isMediaPath)
     if (!valid.length) {
       toast('没有可识别的音视频文件', 'error')
       return
@@ -131,7 +130,7 @@ export default function LocalPage() {
           </Button>
         </div>
         <div className="chips">
-          {ACCEPT.map((e) => (
+          {MEDIA_EXTS.map((e) => (
             <span className="chip" key={e}>
               {e}
             </span>

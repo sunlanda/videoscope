@@ -5,6 +5,8 @@ import Sidebar from './components/Sidebar'
 import { TooltipProvider } from './components/ui'
 import TranscriptModal from './components/TranscriptModal'
 import { useApp } from './lib/store'
+import { api } from './lib/api'
+import { isMediaPath } from './lib/media'
 import { cn } from './lib/utils'
 import LocalPage from './pages/LocalPage'
 import OnlinePage from './pages/OnlinePage'
@@ -27,10 +29,30 @@ export default function App() {
   const init = useApp((s) => s.init)
   const toasts = useApp((s) => s.toasts)
   const dismiss = useApp((s) => s.dismissToast)
+  const createTasks = useApp((s) => s.createTasks)
+  const refreshTasks = useApp((s) => s.refreshTasks)
+  const setPage = useApp((s) => s.setPage)
+  const toast = useApp((s) => s.toast)
 
   useEffect(() => {
     void init()
   }, [init])
+
+  /** 原生菜单「文件 → 导入视频或音频」：选完直接入队并切到本地解析 */
+  useEffect(() => {
+    const off = api.app.onMenuImport(async (paths) => {
+      const valid = paths.filter(isMediaPath)
+      if (!valid.length) {
+        toast('没有可识别的音视频文件', 'error')
+        return
+      }
+      setPage('local')
+      await createTasks(valid.map((p) => ({ kind: 'local' as const, source: p })))
+      await refreshTasks()
+      toast(`已加入 ${valid.length} 个任务`, 'ok')
+    })
+    return off
+  }, [createTasks, refreshTasks, setPage, toast])
 
   const Page = PAGES[page]
 

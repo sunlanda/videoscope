@@ -9,6 +9,10 @@ files:
   - package.json
   - '!**/*.map'
 asar: true
+# 内置使用手册（VitePress 构建产物），运行时用 vsdocs:// 协议读
+extraResources:
+  - from: docs-site/.vitepress/dist
+    to: docs
 # 纯 JS 写 Windows exe 资源，绕开 wine
 afterPack: scripts/after-pack.cjs
 # Chrome 插件通过 videoscope:// 唤起应用

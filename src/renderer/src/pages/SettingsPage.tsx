@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import * as Tabs from '@radix-ui/react-tabs'
 import {
+  CheckCircle2,
   Check,
   Cpu,
   Download,
@@ -12,11 +13,13 @@ import {
   Info,
   Package,
   Palette,
+  Radar,
   RefreshCw,
   Save,
   Sliders,
   Sparkles,
   Terminal,
+  XCircle,
   Zap
 } from 'lucide-react'
 import type { AppSettings, DownloadQuality, ModelDownloadState, StorageReport, ThemeName } from '@shared/types'
@@ -68,6 +71,13 @@ export default function SettingsPage() {
   const [storage, setStorage] = useState<StorageReport | null>(null)
   const [cleaning, setCleaning] = useState(false)
 
+  /** 向量 / 问答两套接口的探测与测试状态 */
+  const [chatModels, setChatModels] = useState<string[]>([])
+  const [embedModels, setEmbedModels] = useState<string[]>([])
+  const [probing, setProbing] = useState<'chat' | 'embed' | null>(null)
+  const [testing, setTesting] = useState<'chat' | 'embed' | null>(null)
+  const [testResult, setTestResult] = useState<{ kind: 'chat' | 'embed'; ok: boolean; text: string } | null>(null)
+
   useEffect(() => setDraft(settings), [settings])
 
   useEffect(() => {
@@ -103,6 +113,56 @@ export default function SettingsPage() {
 
   const updSub = (key: 'whisper' | 'online' | 'rag' | 'llm', patch: Record<string, unknown>) =>
     setDraft((d) => ({ ...d, [key]: { ...(d[key] as object), ...patch } }))
+
+  /** 探测模型列表：拿到后自动选一个，向量优先挑 embedding 专用模型 */
+  const probeModels = async (kind: 'chat' | 'embed') => {
+    setProbing(kind)
+    setTestResult(null)
+    try {
+      const r =
+        kind === 'chat'
+          ? await api.llm.listModels({ baseUrl: draft.llm.baseUrl, apiKey: draft.llm.apiKey })
+          : await api.llm.listModels({ baseUrl: draft.rag.embedBase, apiKey: draft.rag.embedKey })
+      if (!r.ok) {
+        toast(r.error || '探测失败，检查接口地址与 Key', 'error')
+        return
+      }
+      if (kind === 'chat') {
+        setChatModels(r.models)
+        if (!r.models.includes(draft.llm.model)) updSub('llm', { model: r.models[0] })
+      } else {
+        setEmbedModels(r.models)
+        const preferred = r.models.find((m) => /embed|bge|nomic|gte|m3e/i.test(m)) || r.models[0]
+        if (!r.models.includes(draft.rag.embedModel)) updSub('rag', { embedModel: preferred })
+      }
+      toast(`拿到 ${r.models.length} 个模型，已自动选好`, 'ok')
+    } finally {
+      setProbing(null)
+    }
+  }
+
+  /** 用当前草稿值真实调用一次，确认地址、Key、模型三者都对 */
+  const runTest = async (kind: 'chat' | 'embed') => {
+    setTesting(kind)
+    setTestResult(null)
+    try {
+      const r =
+        kind === 'chat'
+          ? await api.llm.testChat({ baseUrl: draft.llm.baseUrl, apiKey: draft.llm.apiKey, model: draft.llm.model })
+          : await api.llm.testEmbed({ baseUrl: draft.rag.embedBase, apiKey: draft.rag.embedKey, model: draft.rag.embedModel })
+      setTestResult({
+        kind,
+        ok: r.ok,
+        text: r.ok
+          ? `调用成功 · ${r.latencyMs ?? 0}ms${r.detail ? ` · ${r.detail}` : ''}`
+          : r.error || '调用失败'
+      })
+    } catch (e) {
+      setTestResult({ kind, ok: false, text: String((e as { message?: string })?.message || e) })
+    } finally {
+      setTesting(null)
+    }
+  }
 
   /** 多语支持：勾选一种就锁定该语种，勾多种交给模型自动判别 */
   const toggleLang = (code: string) => {
@@ -655,6 +715,93 @@ export default function SettingsPage() {
 
             {/* ------------------------------ 向量与问答 ------------------------------ */}
             <Tabs.Content value="rag" className="fade-in">
+              {/* 顺序：先让问答能跑，再让检索更准 */}
+              <div className="form-block">
+                <div className="form-block-head">
+                  <Sparkles size={16} style={{ color: 'var(--accent)', marginTop: 2 }} />
+                  <div>
+                    <h3>问答模型</h3>
+                    <p>OpenAI 兼容协议，支持 DeepSeek / 通义 / Moonshot / Ollama / LM Studio</p>
+                  </div>
+                </div>
+                <div className="setting-row">
+                  <Field label="接口地址" hint="填到 /v1 为止，例如 https://api.deepseek.com/v1">
+                    <div className="row">
+                      <Input
+                        value={draft.llm.baseUrl}
+                        onChange={(e) => updSub('llm', { baseUrl: e.target.value })}
+                        placeholder="https://api.openai.com/v1"
+                      />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={<Radar size={13} />}
+                        loading={probing === 'chat'}
+                        onClick={() => void probeModels('chat')}
+                      >
+                        探测
+                      </Button>
+                    </div>
+                  </Field>
+                  <Field
+                    label="模型"
+                    hint={
+                      chatModels.length
+                        ? `已拉到 ${chatModels.length} 个，可直接选`
+                        : '先点左边「探测」，也可以直接手填'
+                    }
+                  >
+                    <ModelSelect
+                      value={draft.llm.model}
+                      models={chatModels}
+                      onChange={(v) => updSub('llm', { model: v })}
+                      placeholder="gpt-4o-mini / qwen2.5:7b"
+                    />
+                  </Field>
+                </div>
+                <Field label="API Key" hint="本地 Ollama 可留空" style={{ marginTop: 14 }}>
+                  <Input
+                    type="password"
+                    value={draft.llm.apiKey}
+                    onChange={(e) => updSub('llm', { apiKey: e.target.value })}
+                    placeholder="sk-..."
+                  />
+                </Field>
+                <div className="setting-row mt14">
+                  <Field label="温度" hint="0.2 更稳定、少发挥">
+                    <Input
+                      type="number"
+                      step="0.1"
+                      value={draft.llm.temperature}
+                      onChange={(e) => updSub('llm', { temperature: Number(e.target.value) })}
+                    />
+                  </Field>
+                  <Field label="最大输出 tokens">
+                    <Input
+                      type="number"
+                      value={draft.llm.maxTokens}
+                      onChange={(e) => updSub('llm', { maxTokens: Number(e.target.value) })}
+                    />
+                  </Field>
+                </div>
+                <div className="test-bar">
+                  <Button
+                    size="sm"
+                    icon={<Zap size={13} />}
+                    loading={testing === 'chat'}
+                    onClick={() => void runTest('chat')}
+                  >
+                    测试连接
+                  </Button>
+                  {testResult?.kind === 'chat' && (
+                    <span className={`test-note ${testResult.ok ? 'ok' : 'bad'}`}>
+                      {testResult.ok ? <CheckCircle2 size={13} /> : <XCircle size={13} />}
+                      {testResult.text}
+                    </span>
+                  )}
+                </div>
+              </div>
+
               <div className="form-block">
                 <div className="form-block-head">
                   <Sliders size={16} style={{ color: 'var(--accent)', marginTop: 2 }} />
@@ -676,13 +823,43 @@ export default function SettingsPage() {
                       ]}
                     />
                   </Field>
-                  <Field label="向量模型" hint="推荐 bge-m3 / nomic-embed-text">
-                    <Input value={draft.rag.embedModel} onChange={(e) => updSub('rag', { embedModel: e.target.value })} />
+                  <Field
+                    label="向量模型"
+                    hint={embedModels.length ? `已拉到 ${embedModels.length} 个` : '推荐 bge-m3 / nomic-embed-text'}
+                  >
+                    <ModelSelect
+                      value={draft.rag.embedModel}
+                      models={embedModels}
+                      onChange={(v) => updSub('rag', { embedModel: v })}
+                      placeholder="bge-m3 / nomic-embed-text"
+                    />
                   </Field>
                 </div>
                 <div className="setting-row mt14">
-                  <Field label="接口地址" hint={engines?.ollama.ok ? `Ollama 在线：${engines.ollama.models?.join(', ')}` : engines?.ollama.error}>
-                    <Input value={draft.rag.embedBase} onChange={(e) => updSub('rag', { embedBase: e.target.value })} />
+                  <Field
+                    label="接口地址"
+                    hint={
+                      engines?.ollama.ok
+                        ? `Ollama 在线：${engines.ollama.models?.join(', ')}`
+                        : engines?.ollama.error
+                    }
+                  >
+                    <div className="row">
+                      <Input
+                        value={draft.rag.embedBase}
+                        onChange={(e) => updSub('rag', { embedBase: e.target.value })}
+                        placeholder="http://127.0.0.1:11434/v1"
+                      />
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={<Radar size={13} />}
+                        loading={probing === 'embed'}
+                        onClick={() => void probeModels('embed')}
+                      >
+                        探测
+                      </Button>
+                    </div>
                   </Field>
                   <Field label="API Key">
                     <Input
@@ -716,56 +893,21 @@ export default function SettingsPage() {
                     </div>
                   </Field>
                 </div>
-              </div>
-
-              <div className="form-block">
-                <div className="form-block-head">
-                  <Sparkles size={16} style={{ color: 'var(--accent)', marginTop: 2 }} />
-                  <div>
-                    <h3>问答模型</h3>
-                    <p>OpenAI 兼容协议，支持 DeepSeek / 通义 / Moonshot / Ollama / LM Studio</p>
-                  </div>
-                </div>
-                <div className="setting-row">
-                  <Field label="接口地址">
-                    <Input
-                      value={draft.llm.baseUrl}
-                      onChange={(e) => updSub('llm', { baseUrl: e.target.value })}
-                      placeholder="https://api.openai.com/v1"
-                    />
-                  </Field>
-                  <Field label="模型">
-                    <Input
-                      value={draft.llm.model}
-                      onChange={(e) => updSub('llm', { model: e.target.value })}
-                      placeholder="gpt-4o-mini / qwen2.5:7b"
-                    />
-                  </Field>
-                </div>
-                <Field label="API Key" hint="本地 Ollama 可留空" style={{ marginTop: 14 }}>
-                  <Input
-                    type="password"
-                    value={draft.llm.apiKey}
-                    onChange={(e) => updSub('llm', { apiKey: e.target.value })}
-                    placeholder="sk-..."
-                  />
-                </Field>
-                <div className="setting-row mt14">
-                  <Field label="温度" hint="0.2 更稳定、少发挥">
-                    <Input
-                      type="number"
-                      step="0.1"
-                      value={draft.llm.temperature}
-                      onChange={(e) => updSub('llm', { temperature: Number(e.target.value) })}
-                    />
-                  </Field>
-                  <Field label="最大输出 tokens">
-                    <Input
-                      type="number"
-                      value={draft.llm.maxTokens}
-                      onChange={(e) => updSub('llm', { maxTokens: Number(e.target.value) })}
-                    />
-                  </Field>
+                <div className="test-bar">
+                  <Button
+                    size="sm"
+                    icon={<Zap size={13} />}
+                    loading={testing === 'embed'}
+                    onClick={() => void runTest('embed')}
+                  >
+                    测试连接
+                  </Button>
+                  {testResult?.kind === 'embed' && (
+                    <span className={`test-note ${testResult.ok ? 'ok' : 'bad'}`}>
+                      {testResult.ok ? <CheckCircle2 size={13} /> : <XCircle size={13} />}
+                      {testResult.text}
+                    </span>
+                  )}
                 </div>
               </div>
             </Tabs.Content>
@@ -911,5 +1053,54 @@ export default function SettingsPage() {
         </div>
       </Tabs.Root>
     </div>
+  )
+}
+
+/**
+ * 探测到列表就给下拉框，避免手动敲模型名；列表里也留一个「手动输入」，
+ * 方便用代理或私有部署时填列表外的模型名。
+ */
+function ModelSelect({
+  value,
+  models,
+  onChange,
+  placeholder
+}: {
+  value: string
+  models: string[]
+  onChange: (v: string) => void
+  placeholder?: string
+}) {
+  const [manual, setManual] = useState(false)
+
+  const options = useMemo(() => {
+    const set = new Set(models.filter(Boolean))
+    if (value) set.add(value)
+    return [...set].sort().map((v) => ({ value: v, label: v }))
+  }, [models, value])
+
+  if (!options.length || manual) {
+    return (
+      <div className="row">
+        <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+        {options.length > 0 && (
+          <Button size="sm" variant="ghost" onClick={() => setManual(false)}>
+            列表
+          </Button>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <Select<string>
+      value={value}
+      onChange={(v) => {
+        if (v === '__custom__') setManual(true)
+        else onChange(v)
+      }}
+      options={[...options, { value: '__custom__', label: '✎ 手动输入…' }]}
+      placeholder={placeholder}
+    />
   )
 }

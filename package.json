@@ -10,14 +10,15 @@
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "pack:mac": "npm run build && electron-builder --mac",
-    "pack:win": "npm run build && electron-builder --win",
-    "pack:dir": "npm run build && electron-builder --dir",
+    "pack:mac": "npm run build && npm run docs:build && electron-builder --mac",
+    "pack:win": "npm run build && npm run docs:build && electron-builder --win",
+    "pack:dir": "npm run build && npm run docs:build && electron-builder --dir",
     "verify": "esbuild scripts/verify.ts --bundle --platform=node --format=cjs --alias:@shared=./src/shared --external:electron --outfile=scripts/.verify.cjs && ELECTRON_RUN_AS_NODE=1 electron scripts/.verify.cjs",
     "e2e": "esbuild scripts/e2e.ts --bundle --platform=node --format=cjs --alias:@shared=./src/shared --external:electron --outfile=scripts/.e2e.cjs && electron scripts/.e2e.cjs",
-    "shot": "electron scripts/shot.cjs"
+    "shot": "electron scripts/shot.cjs",
+    "docs:dev": "vitepress dev docs-site",
+    "docs:build": "node scripts/build-docs.cjs"
   },
-  "dependencies": {},
   "devDependencies": {
     "@radix-ui/react-dialog": "^1.1.2",
     "@radix-ui/react-dropdown-menu": "^2.1.2",
@@ -42,6 +43,7 @@
     "react-dom": "^18.3.1",
     "typescript": "^5.6.3",
     "vite": "^5.4.11",
+    "vitepress": "^1.6.4",
     "zustand": "^5.0.1"
   }
 }

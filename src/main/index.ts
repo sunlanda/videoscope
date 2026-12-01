@@ -10,7 +10,7 @@ import { cleanCache, dirs, setDataRoot, storageStats } from './storage'
 import { checkFfmpeg, checkFfprobe, MEDIA_EXT } from './media'
 import { checkFasterWhisper, checkWhisperCpp, listModels } from './whisper'
 import { expandUrl, ytdlpStatus, workdirFor } from './online'
-import { probeOllama } from './llm'
+import { listModels as listApiModels, probeOllama, testChat, testEmbed } from './llm'
 import { tasks } from './tasks'
 import { exportTranscript, getTranscript, listTranscripts, removeTranscript, saveTranscript } from './transcripts'
 import {
@@ -25,6 +25,8 @@ import { ask, buildIndex, collectionStats } from './rag'
 import { downloadModel, listModelStates, onModelProgress } from './models'
 import { clearPosterCache, makePoster, posterDataUrl } from './poster'
 import { parseDeepLink } from './deeplink'
+import { buildAppMenu } from './menu'
+import { openDocsWindow, registerDocsProtocol } from './docs'
 
 let win: BrowserWindow | null = null
 
@@ -233,6 +235,10 @@ function registerIpc(): void {
 
   ipcMain.handle('chat:ask', (_e, input) => ask(input))
 
+  ipcMain.handle('llm:listModels', (_e, input?: { baseUrl?: string; apiKey?: string }) => listApiModels(input))
+  ipcMain.handle('llm:testChat', (_e, input: { baseUrl: string; apiKey: string; model: string }) => testChat(input))
+  ipcMain.handle('llm:testEmbed', (_e, input: { baseUrl: string; apiKey: string; model: string }) => testEmbed(input))
+
   ipcMain.handle('models:list', () => listModelStates())
   ipcMain.handle('models:download', (_e, name: string) => downloadModel(name))
 
@@ -253,6 +259,7 @@ function registerIpc(): void {
     node: process.versions.node
   }))
   ipcMain.handle('app:storage', () => storageStats())
+  ipcMain.handle('app:openDocs', () => openDocsWindow(APP_ICON))
   ipcMain.handle('app:cleanCache', () => {
     const r = cleanCache()
     clearPosterCache()
@@ -280,12 +287,14 @@ if (!gotLock) {
     // macOS 的 Dock 图标默认取 bundle icon；这里再显式指定一次，确保与窗口/应用内一致
     if (process.platform === 'darwin' && !APP_ICON.isEmpty()) app.dock?.setIcon(APP_ICON)
     registerProtocol()
+    registerDocsProtocol()
     getSettings()
     dirs()
     registerIpc()
     tasks.setEmitter((e: ProgressEvent) => send('tasks:event', e))
     onModelProgress((s: ModelDownloadState) => send('models:progress', s))
     createWindow()
+    buildAppMenu(() => win, () => openDocsWindow(APP_ICON))
 
     // Windows / Linux 冷启动时，深链在 argv 里
     const cold = process.argv.find((a) => a.startsWith(`${PROTOCOL}://`)) || pendingLink

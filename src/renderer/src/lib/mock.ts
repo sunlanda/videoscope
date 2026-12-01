@@ -398,6 +398,14 @@ export function createMockApi(): AppApi {
         return answer
       }
     },
+    llm: {
+      listModels: async () => ({
+        ok: true,
+        models: ['gpt-4o-mini', 'qwen2.5:7b', 'bge-m3', 'nomic-embed-text']
+      }),
+      testChat: async () => ({ ok: true, latencyMs: 420, detail: '可用' }),
+      testEmbed: async () => ({ ok: true, latencyMs: 180, detail: '向量维度 1024' })
+    },
     models: {
       list: async () => [
         { name: 'small', status: 'done', received: 466 * 1024 * 1024, total: 466 * 1024 * 1024 },
@@ -468,7 +476,9 @@ export function createMockApi(): AppApi {
         ]
       }),
       cleanCache: async () => ({ ok: true, freed: 257 * 1024 ** 2 }),
-      onDeepLink: () => () => {}
+      onDeepLink: () => () => {},
+      onMenuImport: () => () => {},
+      openDocs: async () => {}
     }
   }
 }

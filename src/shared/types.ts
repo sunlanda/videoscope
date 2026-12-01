@@ -308,6 +308,22 @@ export interface DeepLinkInput {
   from?: string
 }
 
+/** 按接口地址拉到的模型列表（OpenAI 兼容 /models 或 Ollama /api/tags） */
+export interface ModelListResult {
+  ok: boolean
+  models: string[]
+  error?: string
+}
+
+/** 接口连通性测试结果 */
+export interface ApiTestResult {
+  ok: boolean
+  latencyMs?: number
+  /** 成功时的简述：问答回显片段 / 向量维度 */
+  detail?: string
+  error?: string
+}
+
 /** preload 通过 contextBridge 暴露给渲染进程的 API */
 export interface AppApi {
   platform: string
@@ -359,6 +375,14 @@ export interface AppApi {
   chat: {
     ask(input: AskInput): Promise<ChatAnswer>
   }
+  llm: {
+    /** 按接口地址拉模型列表；不传则用已保存设置 */
+    listModels(input?: { baseUrl?: string; apiKey?: string }): Promise<ModelListResult>
+    /** 发一条最小对话，确认问答模型可用 */
+    testChat(input: { baseUrl: string; apiKey: string; model: string }): Promise<ApiTestResult>
+    /** embed 一个短句，确认向量模型可用 */
+    testEmbed(input: { baseUrl: string; apiKey: string; model: string }): Promise<ApiTestResult>
+  }
   models: {
     list(): Promise<ModelDownloadState[]>
     download(name: string): Promise<{ ok: boolean; error?: string }>
@@ -377,5 +401,9 @@ export interface AppApi {
     cleanCache(): Promise<{ ok: boolean; freed: number }>
     /** Chrome 插件等外部唤起时，主进程解析链接后广播给界面 */
     onDeepLink(cb: (input: DeepLinkInput) => void): () => void
+    /** 菜单「导入视频或音频」选完文件后推送路径，直接进本地解析队列 */
+    onMenuImport(cb: (paths: string[]) => void): () => void
+    /** 打开内置的 VitePress 使用手册（独立窗口，离线可读） */
+    openDocs(): Promise<void>
   }
 }

@@ -1,0 +1,41 @@
+/**
+ * 与应用保持一致的观感：中文走系统无衬线（苹方 / 微软雅黑），
+ * 强调色用品牌粉，避免 VitePress 默认蓝和界面割裂。
+ */
+:root {
+  --vp-font-family-base: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  /* 品牌粉：brand-1 用于正文链接，压暗一档保证可读性 */
+  --vp-c-brand-1: #d94a72;
+  --vp-c-brand-2: #fb7299;
+  --vp-c-brand-3: #ffa8c5;
+  --vp-c-brand-soft: rgba(251, 114, 153, 0.14);
+
+  --vp-button-brand-border: transparent;
+  --vp-button-brand-text: #fff;
+  --vp-button-brand-bg: #fb7299;
+  --vp-button-brand-hover-bg: #f25c88;
+  --vp-button-brand-active-bg: #e8537f;
+
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #ffa8c5 10%, #fb7299 60%);
+  --vp-home-hero-image-background-image: linear-gradient(-45deg, #ffd0e0 40%, #ffa8c5 60%);
+  --vp-home-hero-image-filter: blur(56px);
+}
+
+.dark {
+  --vp-c-brand-1: #ffa8c5;
+  --vp-c-brand-2: #fb7299;
+  --vp-c-brand-3: #ffc2d4;
+  --vp-c-brand-soft: rgba(251, 114, 153, 0.2);
+  --vp-button-brand-bg: #fb7299;
+  --vp-button-brand-hover-bg: #ff8aad;
+  --vp-button-brand-active-bg: #e8537f;
+}
+
+/* 正文行高略松一点，长文更好读 */
+.vp-doc p,
+.vp-doc li {
+  line-height: 1.75;
+}

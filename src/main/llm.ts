@@ -11,6 +11,9 @@ export interface ChatOptions {
   timeoutMs?: number
   model?: string
   signal?: AbortSignal
+  /** 覆盖已保存的设置：设置页「测试」时用未保存的草稿值 */
+  baseUrl?: string
+  apiKey?: string
 }
 
 export interface ChatResult {
@@ -34,9 +37,10 @@ export function llmReady(): { ok: boolean; reason?: string; base?: string; model
 /** OpenAI 兼容协议：OpenAI / DeepSeek / 通义 / Moonshot / Ollama / LM Studio 都能直连 */
 export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Promise<ChatResult> {
   const s = getSettings().llm
-  const base = (s.baseUrl || '').replace(/\/$/, '')
+  const base = (opts.baseUrl || s.baseUrl || '').replace(/\/$/, '')
+  const key = opts.apiKey ?? s.apiKey
   if (!base) throw new Error('未配置大模型地址')
-  if (!s.apiKey && !isLocal(base)) throw new Error('未配置大模型 API Key')
+  if (!key && !isLocal(base)) throw new Error('未配置大模型 API Key')
 
   const model = opts.model || s.model
   const controller = new AbortController()
@@ -49,7 +53,7 @@ export async function chat(messages: ChatMessage[], opts: ChatOptions = {}): Pro
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(s.apiKey ? { Authorization: `Bearer ${s.apiKey}` } : {})
+        ...(key ? { Authorization: `Bearer ${key}` } : {})
       },
       body: JSON.stringify({
         model,
@@ -117,5 +121,124 @@ export async function probeOllama(): Promise<{ ok: boolean; base: string; models
     return { ok: true, base, models: (data.models || []).map((m: any) => m.name) }
   } catch (e: any) {
     return { ok: false, base, error: e?.message || '未运行' }
+  }
+}
+
+/* --------------------------- 设置页：探测与测试 --------------------------- */
+
+/** 把底层网络错误翻译成人话 */
+function friendly(e: unknown): string {
+  const msg = String((e as { message?: string })?.message || e || '未知错误')
+  if (/abort/i.test(msg) || /timeout/i.test(msg)) return '请求超时，接口 25 秒内没响应'
+  if (/fetch failed|ECONNREFUSED|ENOTFOUND|EAI_AGAIN/i.test(msg)) return '连不上接口，检查地址、网络或代理'
+  return msg
+}
+
+/**
+ * 拉模型列表。优先 OpenAI 兼容的 GET /models；
+ * 地址以 /v1 结尾时再兜底 Ollama 原生的 GET /api/tags。
+ */
+export async function listModels(input?: { baseUrl?: string; apiKey?: string }): Promise<{
+  ok: boolean
+  models: string[]
+  error?: string
+}> {
+  const s = getSettings()
+  const base = (input?.baseUrl || s.llm.baseUrl || s.rag.embedBase || '').replace(/\/$/, '')
+  const key = input?.apiKey ?? s.llm.apiKey ?? s.rag.embedKey
+  if (!base) return { ok: false, models: [], error: '先填接口地址' }
+
+  const candidates = [`${base}/models`]
+  const root = base.replace(/\/v1$/i, '')
+  if (root !== base) candidates.push(`${root}/api/tags`)
+
+  let lastError = ''
+  for (const url of candidates) {
+    try {
+      const res = await fetch(url, {
+        headers: key ? { Authorization: `Bearer ${key}` } : {},
+        signal: AbortSignal.timeout(8000)
+      })
+      if (!res.ok) {
+        lastError = res.status === 401 || res.status === 403 ? 'API Key 无效或没有权限' : `接口返回 ${res.status}`
+        continue
+      }
+      const data: any = await res.json()
+      let raw: unknown[] = []
+      if (Array.isArray(data?.data)) raw = data.data.map((m: any) => m?.id)
+      else if (Array.isArray(data?.models)) raw = data.models.map((m: any) => m?.name)
+
+      const models = [...new Set(raw.filter((x): x is string => typeof x === 'string' && !!x))].sort()
+      if (models.length) return { ok: true, models }
+      lastError = '接口通了，但没返回模型列表'
+    } catch (e) {
+      lastError = friendly(e)
+    }
+  }
+  return { ok: false, models: [], error: lastError }
+}
+
+/** 用未保存的草稿值发一条最小对话，确认问答模型真的能回 */
+export async function testChat(input: { baseUrl: string; apiKey: string; model: string }): Promise<{
+  ok: boolean
+  latencyMs?: number
+  detail?: string
+  error?: string
+}> {
+  if (!input.model) return { ok: false, error: '先选择或填写模型' }
+  const started = Date.now()
+  try {
+    const r = await chat([{ role: 'user', content: '只回复两个字：可用' }], {
+      baseUrl: input.baseUrl,
+      apiKey: input.apiKey,
+      model: input.model,
+      maxTokens: 24,
+      temperature: 0,
+      timeoutMs: 25_000
+    })
+    return { ok: true, latencyMs: Date.now() - started, detail: r.content.slice(0, 40) }
+  } catch (e) {
+    return { ok: false, latencyMs: Date.now() - started, error: friendly(e) }
+  }
+}
+
+/** embed 一个短句，确认向量模型可用并拿到维度 */
+export async function testEmbed(input: { baseUrl: string; apiKey: string; model: string }): Promise<{
+  ok: boolean
+  latencyMs?: number
+  detail?: string
+  error?: string
+}> {
+  const base = (input.baseUrl || '').replace(/\/$/, '')
+  if (!base) return { ok: false, error: '先填接口地址' }
+  if (!input.model) return { ok: false, error: '先选择或填写向量模型' }
+
+  const started = Date.now()
+  try {
+    const res = await fetch(`${base}/embeddings`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(input.apiKey ? { Authorization: `Bearer ${input.apiKey}` } : {})
+      },
+      body: JSON.stringify({ model: input.model, input: ['连接测试'] }),
+      signal: AbortSignal.timeout(25_000)
+    })
+    if (!res.ok) {
+      const text = await res.text()
+      return {
+        ok: false,
+        latencyMs: Date.now() - started,
+        error: `服务返回 ${res.status}：${text.slice(0, 160)}`
+      }
+    }
+    const data: any = await res.json()
+    const vec = data?.data?.[0]?.embedding
+    if (!Array.isArray(vec) || !vec.length) {
+      return { ok: false, latencyMs: Date.now() - started, error: '返回里没有向量数据' }
+    }
+    return { ok: true, latencyMs: Date.now() - started, detail: `向量维度 ${vec.length}` }
+  } catch (e) {
+    return { ok: false, latencyMs: Date.now() - started, error: friendly(e) }
   }
 }
