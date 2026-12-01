@@ -14,7 +14,7 @@ import { cn } from '../lib/utils'
 import { Tooltip } from './ui'
 
 /** 点开后是项目主页；换仓库时只改这一行 */
-const GITHUB_URL = 'https://github.com'
+const GITHUB_URL = 'https://github.com/sunlanda/videoscope'
 
 const NAV: { key: PageKey; label: string; icon: React.ReactNode; group: string }[] = [
   { key: 'local', label: '本地解析', icon: <FolderInput size={16} />, group: '解析' },

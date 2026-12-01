@@ -1,5 +1,7 @@
 # VideoScope
 
+[![GitHub](https://img.shields.io/badge/github-sunlanda%2Fvideoscope-FB7299?style=flat-square&logo=github)](https://github.com/sunlanda/videoscope)
+
 把 30–90 分钟的长视频，变成可检索、可追问的个人知识库。
 
 本地优先的 Electron 桌面应用：**本地音视频转文稿 + 在线视频抓取 + 按人物建 IP 集的跨期问答**。
