@@ -9,7 +9,7 @@
 1. 先装好桌面端（`/Applications/VideoScope.app`），并启动过一次 —— 首次启动会把自己注册成 `videoscope://` 的处理程序。
 2. 打开 Chrome → `chrome://extensions` → 右上角打开「开发者模式」。
 3. 点「加载已解压的扩展程序」，选择本目录 `chrome-extension/`。
-4. 打开任意视频页，鼠标移到视频上，右下角会出现紫色 **VideoScope** 按钮。
+4. 打开任意视频页，鼠标移到视频上，右下角会出现粉色 **VideoScope** 按钮。
 
 ## 使用
 

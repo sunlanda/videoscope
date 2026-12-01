@@ -429,7 +429,7 @@ export function createMockApi(): AppApi {
       }),
       storage: async () => ({
         dataRoot: '/Users/demo/VideoScope',
-        appRoot: '/Users/demo/Library/Application Support/VideoScope',
+        appRoot: '/Users/demo/Library/Application Support/video-analysis',
         totalBytes: 1.86 * 1024 ** 3,
         entries: [
           {
@@ -453,7 +453,7 @@ export function createMockApi(): AppApi {
           {
             key: 'cacheTasks',
             label: '临时音频',
-            path: '/Users/demo/Library/Application Support/VideoScope/cache/tasks',
+            path: '/Users/demo/Library/Application Support/video-analysis/cache/tasks',
             bytes: 257 * 1024 ** 2,
             files: 3,
             kind: 'temp' as const,

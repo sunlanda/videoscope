@@ -140,12 +140,12 @@ brew install ffmpeg whisper-cpp yt-dlp
 **安装**（三步）
 
 1. 装好桌面端并**启动过一次** —— 首次启动会把 `videoscope://` 注册给系统。
-2. Chrome 打开 `chrome://extensions` → 右上角开「开发者模式」。
-3. 点「加载已解压的扩展程序」，选 `chrome-extension/` 目录。
+2. 去 [Releases 页面](https://github.com/sunlanda/videoscope/releases) 下载 `VideoScope-Extension-1.0.2.zip` 并解压（从源码用的可直接指向仓库里的 `chrome-extension/` 目录）。
+3. Chrome 打开 `chrome://extensions` → 右上角开「开发者模式」→ 点「加载已解压的扩展程序」，选解压出来的目录。
 
 **用法**
 
-- 鼠标移到任意网页视频上（或视频正在播放），右下角出现紫色 **VideoScope** 按钮。
+- 鼠标移到任意网页视频上（或视频正在播放），右下角出现粉色 **VideoScope** 按钮。
 - 点一下 → 浏览器问「是否打开 VideoScope」→ 打开 → 应用切前台，在线页多一条任务。
 - 按钮不出现的站点，点工具栏图标 → 「解析当前页面」。
 - 弹窗里可以关掉浮层，或调「最小视频宽度」（默认 320px）以避开小广告播放器。
@@ -190,8 +190,8 @@ brew install ffmpeg whisper-cpp yt-dlp
 ## 数据存在哪
 
 ```
-macOS: ~/Library/Application Support/VideoScope/
-Windows: %APPDATA%\VideoScope\
+macOS: ~/Library/Application Support/video-analysis/
+Windows: %APPDATA%\video-analysis\
 ├── settings.json          # 配置（含 API Key，请勿分享）
 ├── bin/                   # 自举下载的 yt-dlp
 └── data/                  # 可整体迁移/备份
@@ -205,7 +205,7 @@ Windows: %APPDATA%\VideoScope\
         └── thumbs/        # 队列封面，删了会重新生成
 ```
 
-从旧版（`video-analysis`）升级时，应用会在首次启动自动把整个数据目录迁移到 `VideoScope`，模型和文稿不会丢。
+应用显示名是 **VideoScope**，数据目录则固定沿用 `video-analysis`：老版本升级不需要迁移，模型、文稿、合集索引原地可用。备份或换机时把整个目录拷走即可。
 
 ---
 
@@ -231,7 +231,7 @@ Windows: %APPDATA%\VideoScope\
 
 ```bash
 git clone https://github.com/sunlanda/videoscope.git
-cd videoscope
+cd video-analysis
 npm install
 npm run dev
 ```
