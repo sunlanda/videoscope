@@ -430,7 +430,7 @@ export function createMockApi(): AppApi {
     },
     app: {
       info: async () => ({
-        version: '0.1.0-preview',
+        version: '1.0.3',
         dataDir: '/Users/demo/VideoScope',
         electron: 'web',
         node: 'web'
