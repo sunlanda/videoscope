@@ -9,6 +9,8 @@ files:
   - package.json
   - '!**/*.map'
 asar: true
+# 纯 JS 写 Windows exe 资源，绕开 wine
+afterPack: scripts/after-pack.cjs
 # Chrome 插件通过 videoscope:// 唤起应用
 protocols:
   - name: VideoScope
@@ -33,6 +35,9 @@ dmg:
       path: /Applications
 win:
   icon: resources/icon.png
+  # macOS 上交叉打包时 rcedit 依赖 wine，新版 macOS 会超时；
+  # 关掉它，改用 scripts/after-pack.cjs（纯 JS resedit）写图标与版本信息
+  signAndEditExecutable: false
   # x86_64 与 ARM64 双架构，让骁龙 Windows 用户也能原生运行
   target:
     - target: nsis
