@@ -1,7 +1,7 @@
 # VideoScope
 
 [![GitHub](https://img.shields.io/badge/github-videoscope-FB7299?style=flat-square&logo=github)](https://github.com/sunlanda/videoscope)
-[![Release](https://img.shields.io/badge/release-v1.0.2-FB7299?style=flat-square)](https://github.com/sunlanda/videoscope/releases)
+[![Release](https://img.shields.io/badge/release-v1.0.3-FB7299?style=flat-square)](https://github.com/sunlanda/videoscope/releases)
 
 把视频和音频变成**能读、能搜、能追问**的文稿。全部在本机完成，不上传视频，不需要注册账号。
 
@@ -15,10 +15,10 @@
 
 | 你的设备 | 下载文件 | 怎么判断 |
 | --- | --- | --- |
-| Mac（M1 / M2 / M3 / M4，2020 年后） | `VideoScope-1.0.2-arm64.dmg` | 苹果菜单 → 关于本机 → 芯片名含 Apple / M 系列 |
-| Mac（Intel 处理器） | `VideoScope-1.0.2-x64.dmg` | 关于本机 → 处理器写 Intel |
-| Windows（Intel / AMD，绝大多数） | `VideoScope-1.0.2-x64.exe` | 设置 → 系统 → 关于 → 系统类型写「64 位操作系统，基于 x64 的处理器」 |
-| Windows（骁龙 / Surface ARM） | `VideoScope-1.0.2-arm64.exe` | 同上位置写「基于 ARM 的处理器」 |
+| Mac（M1 / M2 / M3 / M4，2020 年后） | `VideoScope-1.0.3-arm64.dmg` | 苹果菜单 → 关于本机 → 芯片名含 Apple / M 系列 |
+| Mac（Intel 处理器） | `VideoScope-1.0.3-x64.dmg` | 关于本机 → 处理器写 Intel |
+| Windows（Intel / AMD，绝大多数） | `VideoScope-1.0.3-x64.exe` | 设置 → 系统 → 关于 → 系统类型写「64 位操作系统，基于 x64 的处理器」 |
+| Windows（骁龙 / Surface ARM） | `VideoScope-1.0.3-arm64.exe` | 同上位置写「基于 ARM 的处理器」 |
 
 > 不确定 Mac 架构？点左上角苹果图标 →「关于本机」，看「芯片」一行。
 
@@ -222,6 +222,8 @@ Windows: %APPDATA%\video-analysis\
 | 抖音/小红书解析失败 | 部分内容需要登录态，在设置里配置 Cookie |
 | 数据目录太大 | 「设置 → 通用 → 存储体检」看逐项体积，点「清理临时文件」 |
 | 平台改版导致抓取失效 | `yt-dlp -U` 升级 |
+| 不知道从哪下手 | 菜单「帮助 → 技术文档」，或用侧栏左下角的「技术文档」，里面有 10 篇面向非开发者的图文说明 |
+| 想直接导入几个文件 | 菜单「文件 → 导入视频或音频…」（⌘O / Ctrl+O），可多选，选完直接进队列 |
 
 仅限个人学习研究使用，请遵守各平台条款与版权规定，不要传播抓取内容。
 
