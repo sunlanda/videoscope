@@ -48,3 +48,59 @@ sequenceDiagram
 | `host_permissions: <all_urls>` | 在每个页面注入悬浮按钮（只读 DOM，不上传任何数据） |
 
 扩展本身**不联网**，也不收集任何信息。
+
+## 排障
+
+### 加载时报错 / 提示清单文件不可用
+
+按这几条逐一排：
+
+| 现象 | 原因 | 处理 |
+| --- | --- | --- |
+| `Localization used, but default_locale wasn't specified` | 目录里有 `_locales/` 但 manifest 没写 `default_locale` | 删掉空的 `_locales/` 目录，或补 `default_locale` + `messages.json` |
+| `Manifest file is missing or unreadable` | 选错目录（选到了上层目录） | 必须选到 `manifest.json` 所在的**那一层** |
+| `Could not load icon ...` | 图标缺失或尺寸与声明不符 | 检查 `icons/` 四个尺寸是否齐全且真实为 16/32/48/128 |
+| 加载后没有任何反应 | 装了但没启用，或页面是安装前打开的 | 确认开关为开，然后**刷新**目标网页 |
+
+改完扩展代码后一定要在 `chrome://extensions` 点一次**刷新**按钮；已经打开的网页也要刷新，否则跑的还是旧的内容脚本。
+
+### 点了按钮，应用没被唤起
+
+先确认协议注册指向的是哪个 app：
+
+```bash
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
+  -dump | grep -B2 -A2 videoscope
+```
+
+如果 `path:` 指向的不是 `/Applications/VideoScope.app`（比如某个 `/tmp/xxx.app` 备份），系统就会去启动那个副本：
+
+```bash
+# 重新登记正式应用，并注销残留副本
+lsregister -f /Applications/VideoScope.app
+lsregister -u /path/to/旧的副本.app
+```
+
+如果提示「找不到应用」，说明桌面端还没装进 `/Applications`，或装好后没启动过（首次启动才注册协议）。
+
+### 按钮不出现
+
+1. 视频宽度小于 320——弹窗里把「最小视频宽度」调小；
+2. 视频所在的 `<video>` 被站点塞进跨域 iframe——本扩展不注入子框架，改用工具栏弹窗解析；
+3. 弹窗里的总开关被关掉了。
+
+## 开发与测试
+
+扩展是纯静态资源，没有构建步骤。改完 `chrome://extensions` 刷新即可。
+
+自动化测试在仓库根目录：
+
+```bash
+npm run test:ext        # manifest / 消息协议 / 链接契约（21 项）
+npm run test:ext:e2e    # Electron 真实加载扩展，验证注入与唤起链接（19 项）
+npm run test:ext:live   # 追加真机唤起，会往应用队列加一条任务
+```
+
+`test:ext:e2e` 会把截图写到 `docs/screenshots/`，可以直接看按钮位置和配色对不对。
+
+发布包用 `zip` 打到 `release/VideoScope-Extension-<版本>.zip`，解压后选里面的目录加载即可。**打包前记得把 `manifest.json` 的 `version` 和应用版本对齐**，测试里有一项专门检查这个。

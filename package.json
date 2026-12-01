@@ -17,7 +17,11 @@
     "e2e": "esbuild scripts/e2e.ts --bundle --platform=node --format=cjs --alias:@shared=./src/shared --external:electron --outfile=scripts/.e2e.cjs && electron scripts/.e2e.cjs",
     "shot": "electron scripts/shot.cjs",
     "docs:dev": "vitepress dev docs-site",
-    "docs:build": "node scripts/build-docs.cjs"
+    "docs:build": "node scripts/build-docs.cjs",
+    "test:ext": "npx esbuild src/main/deeplink.ts --bundle --platform=node --format=cjs --outfile=tests/.deeplink.cjs && node tests/extension.test.cjs",
+    "test:ext:e2e": "npx esbuild src/main/deeplink.ts --bundle --platform=node --format=cjs --outfile=tests/.deeplink.cjs && env -u ELECTRON_RUN_AS_NODE electron tests/extension.e2e.cjs",
+    "test:ext:live": "npx esbuild src/main/deeplink.ts --bundle --platform=node --format=cjs --outfile=tests/.deeplink.cjs && node tests/extension.test.cjs --live",
+    "test:ext:all": "npm run test:ext && npm run test:ext:e2e"
   },
   "devDependencies": {
     "@radix-ui/react-dialog": "^1.1.2",

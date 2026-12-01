@@ -12,12 +12,12 @@
   margin: 0 !important;
   border: 1px solid rgba(255, 255, 255, 0.28) !important;
   border-radius: 999px !important;
-  background: linear-gradient(135deg, rgba(109, 128, 248, 0.96), rgba(124, 74, 214, 0.96)) !important;
+  background: linear-gradient(135deg, rgba(255, 168, 197, 0.97), rgba(251, 114, 153, 0.97)) !important;
   color: #fff !important;
   font: 600 11.5px/1 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif !important;
   letter-spacing: 0.2px !important;
   cursor: pointer !important;
-  box-shadow: 0 6px 18px -6px rgba(60, 50, 160, 0.65) !important;
+  box-shadow: 0 6px 18px -6px rgba(251, 114, 153, 0.45) !important;
   opacity: 0 !important;
   pointer-events: none !important;
   transition: opacity 0.18s ease, transform 0.06s linear !important;
@@ -32,8 +32,8 @@
 }
 
 #vs-sniffer-btn:hover {
-  background: linear-gradient(135deg, #FFA8C5, #FB7299) !important;
-  box-shadow: 0 8px 22px -6px rgba(60, 50, 160, 0.8) !important;
+  background: linear-gradient(135deg, #FB7299, #E4547F) !important;
+  box-shadow: 0 8px 22px -6px rgba(228, 84, 127, 0.55) !important;
 }
 
 #vs-sniffer-btn:active {

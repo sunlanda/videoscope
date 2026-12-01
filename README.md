@@ -140,7 +140,7 @@ brew install ffmpeg whisper-cpp yt-dlp
 **安装**（三步）
 
 1. 装好桌面端并**启动过一次** —— 首次启动会把 `videoscope://` 注册给系统。
-2. 去 [Releases 页面](https://github.com/sunlanda/videoscope/releases) 下载 `VideoScope-Extension-1.0.2.zip` 并解压（从源码用的可直接指向仓库里的 `chrome-extension/` 目录）。
+2. 去 [Releases 页面](https://github.com/sunlanda/videoscope/releases) 下载 `VideoScope-Extension-1.0.3.zip` 并解压（从源码用的可直接指向仓库里的 `chrome-extension/` 目录）。
 3. Chrome 打开 `chrome://extensions` → 右上角开「开发者模式」→ 点「加载已解压的扩展程序」，选解压出来的目录。
 
 **用法**
