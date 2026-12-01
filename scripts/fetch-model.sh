@@ -4,7 +4,7 @@ set -u
 
 MODEL="${1:-large-v3-turbo}"
 URL="https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main/ggml-${MODEL}.bin"
-MDIR="$HOME/Library/Application Support/video-analysis/data/models"
+MDIR="$HOME/Library/Application Support/VideoScope/data/models"
 FINAL="$MDIR/ggml-${MODEL}.bin"
 PARTS=8
 

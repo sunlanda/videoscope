@@ -14,7 +14,7 @@ app.commandLine.appendSwitch('no-sandbox')
 app.commandLine.appendSwitch('disable-gpu')
 
 const FILE = process.env.E2E_FILE || '/tmp/vs-e2e.mp4'
-const REAL_MODELS = process.env.E2E_MODELS || path.join(os.homedir(), 'Library/Application Support/video-analysis/data/models')
+const REAL_MODELS = process.env.E2E_MODELS || path.join(os.homedir(), 'Library/Application Support/VideoScope/data/models')
 
 function fail(msg: string): never {
   console.error('FAIL:', msg)

@@ -1,15 +1,109 @@
 # VideoScope
 
 [![GitHub](https://img.shields.io/badge/github-videoscope-FB7299?style=flat-square&logo=github)](https://github.com/sunlanda/videoscope)
+[![Release](https://img.shields.io/badge/release-v1.0.2-FB7299?style=flat-square)](https://github.com/sunlanda/videoscope/releases)
 
-把 30–90 分钟的长视频，变成可检索、可追问的个人知识库。
-
-本地优先的 Electron 桌面应用：**本地音视频转文稿 + 在线视频抓取 + 按人物建 IP 集的跨期问答**。
-支持 macOS / Windows，数据全部留在本机。
-
-另附一个 **Chrome 插件**：在网页视频右下角浮一个按钮，点一下就丢进本机转写队列。
+把视频和音频变成**能读、能搜、能追问**的文稿。全部在本机完成，不上传视频，不需要注册账号。
 
 ![本地解析](docs/screenshots/local-light.png)
+
+---
+
+## 第一步：下载与安装
+
+去 [Releases 页面](https://github.com/sunlanda/videoscope/releases) 下载对应平台的安装包。**选错架构会装不上或很慢**，按下表选：
+
+| 你的设备 | 下载文件 | 怎么判断 |
+| --- | --- | --- |
+| Mac（M1 / M2 / M3 / M4，2020 年后） | `VideoScope-1.0.2-arm64.dmg` | 苹果菜单 → 关于本机 → 芯片名含 Apple / M 系列 |
+| Mac（Intel 处理器） | `VideoScope-1.0.2-x64.dmg` | 关于本机 → 处理器写 Intel |
+| Windows（Intel / AMD，绝大多数） | `VideoScope-1.0.2-x64.exe` | 设置 → 系统 → 关于 → 系统类型写「64 位操作系统，基于 x64 的处理器」 |
+| Windows（骁龙 / Surface ARM） | `VideoScope-1.0.2-arm64.exe` | 同上位置写「基于 ARM 的处理器」 |
+
+> 不确定 Mac 架构？点左上角苹果图标 →「关于本机」，看「芯片」一行。
+
+### macOS 安装（含权限步骤）
+
+1. 双击 `.dmg`，把 **VideoScope** 拖进「应用程序」文件夹。
+2. **首次打开会被系统拦截**，这是未签名应用的正常现象，按任一方式处理：
+   - 在「应用程序」里 **右键 VideoScope → 打开** → 弹窗点「打开」；或
+   - 先双击一次（会提示无法打开），再去 **系统设置 → 隐私与安全性**，找到底部提示点「仍要打开」。
+3. 若提示「已损坏，无法打开」：打开「终端」执行一行命令，然后重新双击：
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/VideoScope.app
+   ```
+
+4. 应用会请求**文件夹访问权限**（选择本地视频时）和**网络访问**（抓取在线视频时），按需允许即可；数据始终留在本机。
+
+### Windows 安装
+
+1. 双击 `.exe`，按向导安装（可以选择安装目录）。
+2. 出现 **「Windows 已保护你的电脑」** 时：点 **「更多信息」→「仍要运行」**。这是未签名应用的正常提示。
+3. 安装完从开始菜单启动即可。
+
+### 首次启动：下载识别模型（约 1.6GB）
+
+首次转写前需要下载一个语音模型，**只需一次**：
+
+1. 打开 **设置 → 语音识别 → 模型**
+2. 选 `large-v3-turbo`（推荐，速度与准确率平衡）→ 点下载
+3. 国内网络若下载慢或失败，关掉应用，在终端执行（8 段并发，约 12 分钟，可断点续传）：
+
+   ```bash
+   bash scripts/fetch-model.sh large-v3-turbo
+   ```
+
+模型放在应用数据目录，后续所有转写都复用它。详见下方「数据存在哪」。
+
+### 安装媒体引擎（必需）
+
+应用会**自动探测**本机引擎，没装时「设置 → 运行环境」会显示缺失，按下面装：
+
+```bash
+# macOS
+brew install ffmpeg whisper-cpp yt-dlp
+
+# Windows：下载 ffmpeg 和 yt-dlp 的可执行文件，把所在目录加入 PATH
+# 语音引擎 whisper.cpp 或 faster-whisper 二选一即可
+```
+
+- `yt-dlp` 缺失时应用会尝试自动下载单文件版。
+- macOS 用 `whisper-cpp` 可走 Metal 加速，推荐；Windows 用 `pip install faster-whisper`。
+- 装完回到「设置 → 运行环境」，看到 **核心必备 3/3** 就齐了。
+
+> 如果 `brew install` 卡在 `Downloading Homebrew API data`，用国内镜像：
+>
+> ```bash
+> export HOMEBREW_NO_AUTO_UPDATE=1
+> export HOMEBREW_API_DOMAIN="https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles/api"
+> export HOMEBREW_BOTTLE_DOMAIN="https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles"
+> brew install ffmpeg whisper-cpp yt-dlp
+> ```
+
+---
+
+## 第二步：3 分钟上手
+
+**转写本地视频/音频**
+
+1. 左侧「本地解析」→ 点「添加文件」或直接把 mp4 / mov / mp3 / m4a / wav 拖进来（可多选）
+2. 等进度条走完（5 分钟视频约 35 秒）
+3. 在「文稿库」打开，按段落阅读，可导出 Markdown / TXT / SRT
+
+**转写在线视频**
+
+1. 左侧「在线解析」→ 粘贴 B站 / 抖音 / 小红书 / YouTube 链接
+2. 优先抓平台字幕，没有字幕才下载音频识别（默认只取音轨，省流量）
+3. 队列卡片左侧显示封面，右下角角标标出平台
+
+**跨期问答（可选）**
+
+1. 左侧「IP 知识库」→ 新建集合，把同一人物的多期文稿加进去
+2. 设置 → 向量与问答，填任意 OpenAI 兼容接口（本地 Ollama / DeepSeek / OpenAI 都行）
+3. 提问时答案带 `[n]` 出处和时间戳，点击可跳回原文
+
+> 不配置问答接口也能用：问答会退化为「原文摘录 + 出处」，检索与文稿功能不受影响。
 
 ---
 
@@ -18,7 +112,7 @@
 | 能力 | 说明 |
 | --- | --- |
 | 本地解析 | 多选/拖拽 mp4、mov、mkv、mp3、m4a、wav… 自动抽音轨 + 语音识别 |
-| 在线解析 | B 站 / 抖音 / 小红书 / YouTube 链接；**优先抓平台字幕**，没有字幕再下载音频识别 |
+| 在线解析 | B站 / 抖音 / 小红书 / YouTube 链接；**优先抓平台字幕**，没有字幕再下载音频识别 |
 | 三语识别 | 中文普通话 / 粤语 / 英语，可多选（多选时按 `auto` 自动判语种） |
 | 提速 | 贪心解码 + silero VAD 跳过静音 + 识别串行化；**5 分钟视频 35 秒出稿（8 倍实时）** |
 | 下载画质 | 四档可选，默认只取音频流；想留视频时可切 lowest / medium / highest |
@@ -32,7 +126,6 @@
 | 存储体检 | 数据目录逐项拆解 + 核心/可选/可清标注 + 三方依赖体积清单 + 一键清缓存 |
 | 三套主题 | 白色 / 黑色 / 粉色，在「设置 → 通用与外观」一键切换 |
 | 侧栏可收起 | 点顶部按钮收成 66px 图标栏；导航整行可点，状态存本机 |
-| 依赖体检 | 用「核心必备 x/3」「完整能力 x/5」直观看还差哪些模块 |
 
 跨期问答会把不同年份的观点按时间线合并，并逐条给出处：
 
@@ -53,11 +146,11 @@
 **用法**
 
 - 鼠标移到任意网页视频上（或视频正在播放），右下角出现紫色 **VideoScope** 按钮。
-- 点一下 → 浏览器问"是否打开 VideoScope" → 打开 → 应用切前台，在线页多一条任务。
+- 点一下 → 浏览器问「是否打开 VideoScope」→ 打开 → 应用切前台，在线页多一条任务。
 - 按钮不出现的站点，点工具栏图标 → 「解析当前页面」。
 - 弹窗里可以关掉浮层，或调「最小视频宽度」（默认 320px）以避开小广告播放器。
 
-插件只认 DOM 里的 `<video>`，不碰任何站点的私有 API，所以 B 站、抖音、小红书、YouTube、自建播放器都能用，也不会因改版失效。权限只有 `storage` + `activeTab` + host，不上传任何页面内容。
+插件只认 DOM 里的 `<video>`，不碰任何站点的私有 API，所以 B站、抖音、小红书、YouTube、自建播放器都能用，也不会因改版失效。权限只有 `storage` + `activeTab` + host，不上传任何页面内容。
 
 ![插件弹窗](docs/screenshots/extension-popup.png)
 
@@ -65,7 +158,7 @@
 
 ---
 
-## 三个值得改的设置
+## 常用设置
 
 **设置 → 语音识别**
 
@@ -75,7 +168,7 @@
 | 贪心解码 | 开 | 比 beam=5 快 11%，质量差异可忽略 |
 | VAD 跳过静音 | 开 | silero 模型 864KB，首次识别自动下载，省 10% |
 
-> 识别是**单进程串行**的：任务可以并发下载，但同一时刻只有一个在跑 whisper。原因见技术架构 §5 —— macOS 上多进程会抢 Metal GPU，实测并行更慢。日志里会明确写"识别进程排队中"。
+> 识别是**单进程串行**的：任务可以并发下载，但同一时刻只有一个在跑 whisper。macOS 上多进程会抢 Metal GPU，实测并行更慢。日志里会明确写「识别进程排队中」。
 
 ![语音识别设置](docs/screenshots/settings-asr.png)
 
@@ -83,120 +176,22 @@
 
 | 项 | 默认 | 说明 |
 | --- | --- | --- |
-| 下载画质 | 只取音频 | 转写只要音轨。想留视频可选最低/中等/最高；"最低"由各平台自己的格式列表决定 |
+| 下载画质 | 只取音频 | 转写只要音轨。想留视频可选最低/中等/最高；「最低」由各平台自己的格式列表决定 |
 | 抓取封面 | 开 | 平台缩略图 → yt-dlp 兜底 → 抽首帧，三级降级 |
 
 **设置 → 通用 → 存储体检**
 
-数据目录 1.88GB 里通常有 1.6GB 是 whisper 模型，属于**核心必需**；剩下的大头多是任务异常退出残留的临时音频，点「清理临时文件」即可释放（只清 `cache/`，不动模型、文稿、索引）。
+数据目录里通常 1.6GB 是 whisper 模型（核心必需）；剩下的大头多是任务异常退出残留的临时音频，点「清理临时文件」即可释放（只清 `cache/`，不动模型、文稿、索引）。每一项都标了 **核心 / 可选 / 可清**。
 
-侧栏底部现在只有 GitHub 入口；换肤在「通用与外观」，ffmpeg / 语音引擎 / yt-dlp 状态灯在「运行环境」，那里用 **核心必备 x/3**、**完整能力 x/5** 两个分数直接告诉你还差什么。侧栏顶部的按钮可以把它收成 66px 图标栏，折叠状态重启后保留。
-
----
-
-## 快速开始
-
-```bash
-cd video-analysis
-npm install
-npm run dev
-```
-
-首次安装如果 Electron 二进制没下下来（代理/镜像问题）：
-
-```bash
-ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ npm install
-```
-
-### 依赖的本地引擎
-
-应用不会擅自安装系统软件，但会**自动探测**并给出提示：
-
-```bash
-# 必需：媒体处理
-brew install ffmpeg          # macOS
-# Windows: 下载 ffmpeg release，把 bin 目录加进 PATH
-
-# 推荐：语音识别（二选一）
-brew install whisper-cpp     # macOS，Metal 加速，推荐
-pip install faster-whisper   # Windows / Linux，或想要 VAD 时
-
-# 推荐：在线视频
-brew install yt-dlp
-```
-
-`yt-dlp` 缺失时应用会尝试自动下载单文件版；`whisper` 模型可在「设置 → 语音识别 → 模型」里一键下载
-（tiny / base / small / medium / large-v3-turbo / large-v3，HuggingFace 失败自动切 hf-mirror）。
-
-#### 国内网络加速
-
-HuggingFace 常常连不上，`hf-mirror` 单连接又只有 0.4 MB/s。模型走分段并行下载：
-
-```bash
-bash scripts/fetch-model.sh large-v3-turbo   # 8 段并发，约 12 分钟下完 1.5 GB，可断点续传
-```
-
-`brew install` 卡在 `Downloading Homebrew API data` 时，换清华镜像：
-
-```bash
-export HOMEBREW_NO_AUTO_UPDATE=1
-export HOMEBREW_API_DOMAIN="https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles/api"
-export HOMEBREW_BOTTLE_DOMAIN="https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles"
-brew install whisper-cpp
-```
-
-### 配置问答模型（可选，但强烈建议）
-
-「设置 → 向量与问答」填任意 OpenAI 兼容接口：
-
-| 场景 | baseUrl | model |
-| --- | --- | --- |
-| 本地 Ollama | `http://127.0.0.1:11434/v1` | `qwen2.5:7b` / `bge-m3`（向量） |
-| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` |
-| OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` |
-
-不配置也能用：问答会退化为「原文摘录 + 出处」，检索与文稿功能完全不受影响。
+![存储体检](docs/screenshots/settings-storage.png)
 
 ---
 
-## 打包
-
-```bash
-npm run pack:mac    # release/VideoScope-0.2.0-arm64.dmg（本机架构）
-npm run pack:win    # release/VideoScope-0.2.0-x64.exe
-```
-
-- 默认只出 arm64。要打 Intel 或通用包，把 `electron-builder.yml` 里 `mac.target[0].arch`
-  改成 `[x64]` 或 `[arm64, x64]`。
-- 打包时会把 `videoscope://` 写进 `Info.plist` 的 `CFBundleURLTypes`。**验证协议注册**：
-
-```bash
-open "videoscope://parse?url=https://www.bilibili.com/video/BV1xx411c7mD"
-```
-
-  应用应切到前台，并在在线解析页多出一条任务。
-- 无原生 Node 模块依赖，不需要 `electron-rebuild`。
-- 品牌图标是贴近 B 站粉的 `#FFA8C5 → #FB7299 → #E4547F` 渐变 + 白色声波/播放三角，
-  Finder / Dock / 窗口 / 侧栏 / 插件共用同一份图。图标由 `scripts/make-icon.cjs` 与
-  `scripts/make-ext-icons.cjs` 程序化生成；换配色改渐变值后重跑这两个脚本即可。
-- 自用产物未签名。本机构建的包没有 quarantine 属性，可直接双击；
-  若复制到别的机器被 Gatekeeper 拦：
-
-```bash
-xattr -dr com.apple.quarantine /Applications/VideoScope.app
-```
-
-**打包后引擎探测不到？** 从 Finder 启动的 GUI 进程不读 shell profile，PATH 里没有
-`/opt/homebrew/bin`。`src/main/proc.ts` 的 `ensurePath()` 已把 Homebrew / MacPorts /
-`~/.local/bin` 补进 PATH，`which()` 也改成直接扫 PATH 而不是调外部 `which` 命令。
-
----
-
-## 目录与数据
+## 数据存在哪
 
 ```
-~/Library/Application Support/video-analysis/     # macOS
-%APPDATA%/video-analysis/                          # Windows
+macOS: ~/Library/Application Support/VideoScope/
+Windows: %APPDATA%\VideoScope\
 ├── settings.json          # 配置（含 API Key，请勿分享）
 ├── bin/                   # 自举下载的 yt-dlp
 └── data/                  # 可整体迁移/备份
@@ -210,50 +205,71 @@ xattr -dr com.apple.quarantine /Applications/VideoScope.app
         └── thumbs/        # 队列封面，删了会重新生成
 ```
 
-不确定哪个能删？进「设置 → 通用 → 存储体检」，每一项都标了 **核心 / 可选 / 可清**。
+从旧版（`video-analysis`）升级时，应用会在首次启动自动把整个数据目录迁移到 `VideoScope`，模型和文稿不会丢。
 
 ---
 
-## 开发
+## 常见问题
+
+| 现象 | 处理 |
+| --- | --- |
+| Mac 提示「无法打开 / 已损坏」 | 按上方权限步骤右键打开，或执行 `xattr -dr com.apple.quarantine /Applications/VideoScope.app` |
+| Windows 提示病毒 / SmartScreen | 点「更多信息 → 仍要运行」，这是未签名应用的正常提示 |
+| 「运行环境」显示 ffmpeg 缺失 | 装 ffmpeg 并加入 PATH，重启应用；macOS 用 `brew install ffmpeg` |
+| 识别很慢 / 日志说排队 | 同一时刻只跑一个识别进程是刻意设计（避免抢 GPU）；别同时转多个任务 |
+| 模型下载失败 | 用 `bash scripts/fetch-model.sh large-v3-turbo` 分段并发下载 |
+| 在线视频没封面 | 平台返回占位图时会自动抽首帧；确认「设置 → 在线解析 → 抓取封面」是开 |
+| 抖音/小红书解析失败 | 部分内容需要登录态，在设置里配置 Cookie |
+| 数据目录太大 | 「设置 → 通用 → 存储体检」看逐项体积，点「清理临时文件」 |
+| 平台改版导致抓取失效 | `yt-dlp -U` 升级 |
+
+仅限个人学习研究使用，请遵守各平台条款与版权规定，不要传播抓取内容。
+
+---
+
+## 开发者指南
 
 ```bash
-npm run dev         # 开发模式（主进程重启 + 渲染 HMR）
+git clone https://github.com/sunlanda/videoscope.git
+cd videoscope
+npm install
+npm run dev
+```
+
+首次安装如果 Electron 二进制没下下来（代理/镜像问题）：
+
+```bash
+ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ npm install
+```
+
+```bash
 npm run build       # 三端构建到 out/
 npm run typecheck   # 主进程 + 渲染进程类型检查
+npm run verify      # 44 项算法自检（字幕解析、切块、中文召回、停顿排版、深链解析等）
+npm run e2e         # 端到端真实转写（临时 userData + 模型软链）
 ```
 
-**核心算法自检**（44 项断言：字幕解析、切块、中文召回、停顿排版、深链解析、画质选择器、平台角标）：
+**打包**（产物带架构后缀，位于 `release/`）：
 
 ```bash
-npm run verify
+npm run pack:mac    # arm64 + x64 两个 dmg
+npm run pack:win    # x64 + arm64 两个 exe
 ```
 
-**端到端真实转写**（临时 userData + 模型软链，跑完整流水线后断言文稿 / 段落 / 标点 / 封面 / 清理）：
+打包时会把 `videoscope://` 写进 `Info.plist` 的 `CFBundleURLTypes`。验证协议注册：
 
 ```bash
-npm run e2e
+open "videoscope://parse?url=https://www.bilibili.com/video/BV1xx411c7mD"
 ```
 
-**UI 截图自查**（无头渲染 + 内置示例数据，不启动真实 IPC）：
+应用应切到前台，并在在线解析页多出一条任务。无原生 Node 模块依赖，不需要 `electron-rebuild`。
 
-```bash
-npm run build
-SHOT_THEME=dark SHOT_PAGE=kb SHOT_OUT=/tmp/kb.png npx electron scripts/shot.cjs
-```
+品牌图标是贴近 B 站粉的 `#FFA8C5 → #FB7299 → #E4547F` 渐变 + 白色声波/播放三角，Finder / Dock / 窗口 / 侧栏 / 插件共用同一份图。由 `scripts/make-icon.cjs` 与 `scripts/make-ext-icons.cjs` 程序化生成，换配色改渐变值后重跑即可。
 
 文档：
 
 - [`docs/需求与功能说明.md`](docs/需求与功能说明.md) —— 场景、功能清单、交互规范、验收标准
 - [`docs/技术架构.md`](docs/技术架构.md) —— 架构图、IPC、流水线、数据模型、检索策略、打包
-
----
-
-## 已知限制
-
-- 平台改版会让 yt-dlp 失效，`yt-dlp -U` 升级即可。
-- 抖音/小红书部分内容需要登录态，请在设置里配置 Cookie。
-- Whisper 在静音段偶有幻觉句，已做常见模式过滤；人名与数字建议对照原片校对。
-- 仅限个人学习研究使用，请遵守各平台条款与版权规定，不要传播抓取内容。
 
 ---
 

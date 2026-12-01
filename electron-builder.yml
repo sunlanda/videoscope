@@ -17,10 +17,10 @@ protocols:
 mac:
   category: public.app-category.productivity
   icon: resources/icon.icns
-  # 本机是 Apple Silicon，默认只出 arm64；需要 Intel 包时把 arch 换成 [x64]，或 [arm64, x64]
+  # 同时提供 Apple Silicon 与 Intel 双架构安装包
   target:
     - target: dmg
-      arch: [arm64]
+      arch: [arm64, x64]
   artifactName: ${productName}-${version}-${arch}.${ext}
 dmg:
   title: ${productName} ${version}
@@ -33,9 +33,10 @@ dmg:
       path: /Applications
 win:
   icon: resources/icon.png
+  # x86_64 与 ARM64 双架构，让骁龙 Windows 用户也能原生运行
   target:
     - target: nsis
-      arch: [x64]
+      arch: [x64, arm64]
   artifactName: ${productName}-${version}-${arch}.${ext}
 nsis:
   oneClick: false

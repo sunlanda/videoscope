@@ -1,6 +1,6 @@
 {
-  "name": "video-analysis",
-  "version": "0.2.0",
+  "name": "videoscope",
+  "version": "1.0.2",
   "private": true,
   "description": "VideoScope - 本地音视频文稿解析 + 在线视频抓取 + IP 知识库问答（Electron 桌面端）",
   "author": "landa",

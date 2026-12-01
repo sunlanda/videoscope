@@ -1,5 +1,9 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell } from 'electron'
 import path from 'node:path'
+import { setupUserDataDir } from './migrate'
+
+// 必须在任何模块读取 userData 之前完成目录迁移（改名导致的老数据保留）
+setupUserDataDir()
 import type { EngineProbe, ModelDownloadState, ProgressEvent } from '@shared/types'
 import { getSettings, saveSettings } from './settings'
 import { cleanCache, dirs, setDataRoot, storageStats } from './storage'

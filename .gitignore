@@ -13,3 +13,5 @@ scripts/.fmt.cjs
 # 本地临时产物（曾因命令参数误写生成在根目录）
 --disable-software-rasterizer
 /index.js
+
+/index-*.js
