@@ -1,7 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react'
 import Sidebar from './components/Sidebar'
+import ErrorBoundary from './components/ErrorBoundary'
 import { TooltipProvider } from './components/ui'
 import TranscriptModal from './components/TranscriptModal'
 import { useApp } from './lib/store'
@@ -38,6 +39,14 @@ export default function App() {
     void init()
   }, [init])
 
+  /** 初始化超过 12 秒还没好，给个出口，避免一直卡在「正在加载本地数据」 */
+  const [stuck, setStuck] = useState(false)
+  useEffect(() => {
+    if (ready) return
+    const t = setTimeout(() => setStuck(true), 12_000)
+    return () => clearTimeout(t)
+  }, [ready])
+
   /** 原生菜单「文件 → 导入视频或音频」：选完直接入队并切到本地解析 */
   useEffect(() => {
     const off = api.app.onMenuImport(async (paths) => {
@@ -69,7 +78,10 @@ export default function App() {
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           >
-            <Page />
+            {/* 单页出错只坏这一页，不再整窗白屏 */}
+            <ErrorBoundary scope={page}>
+              <Page />
+            </ErrorBoundary>
           </motion.div>
         </AnimatePresence>
       </main>
@@ -120,6 +132,22 @@ export default function App() {
               <span className="brand-logo" />
             </div>
             <div style={{ fontSize: 13, color: 'var(--text-2)' }}>正在加载本地数据…</div>
+            {stuck && (
+              <div className="col" style={{ alignItems: 'center', gap: 10, marginTop: 6 }}>
+                <div style={{ fontSize: 12, color: 'var(--text-3)', maxWidth: 320, textAlign: 'center', lineHeight: 1.7 }}>
+                  比平时慢了不少。可能是数据目录不可写，或上次异常退出留下了锁。
+                  重新加载通常就能恢复，任务和文稿都不会丢。
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button className="btn btn-primary" onClick={() => window.location.reload()}>
+                    重新加载界面
+                  </button>
+                  <button className="btn" onClick={() => void api.app.openLogs()}>
+                    打开日志
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

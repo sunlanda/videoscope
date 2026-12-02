@@ -1,12 +1,12 @@
 # VideoScope 视频嗅探（Chrome 扩展）
 
-在网页视频的**右下角**浮一个按钮，点一下就把当前页链接通过 `videoscope://` 丢给本机 VideoScope，自动建任务、下载、转写。
+在网页视频的**右下角**浮一个按钮（比播放器控件高约 60px，不会压住进度条和全屏按钮），点一下就把当前页链接通过 `videoscope://` 丢给本机 VideoScope，自动建任务、下载、转写。
 
 不依赖任何站点的私有 API：只认 DOM 里的 `<video>`，所以 B 站、抖音、小红书、YouTube、自建播放器都能用。
 
 ## 安装
 
-1. 先装好桌面端（`/Applications/VideoScope.app`），并启动过一次 —— 首次启动会把自己注册成 `videoscope://` 的处理程序。
+1. 先装好桌面端（`/Applications/VideoScope.app`），并启动过一次 —— 首次启动会把自己注册成 `videoscope://` 的处理程序。应用侧栏左下角的「浏览器插件」可以直接导出本扩展的 zip。
 2. 打开 Chrome → `chrome://extensions` → 右上角打开「开发者模式」。
 3. 点「加载已解压的扩展程序」，选择本目录 `chrome-extension/`。
 4. 打开任意视频页，鼠标移到视频上，右下角会出现粉色 **VideoScope** 按钮。

@@ -13,6 +13,9 @@ asar: true
 extraResources:
   - from: docs-site/.vitepress/dist
     to: docs
+  # Chrome 插件压缩包：侧栏「浏览器插件」点击后直接另存到用户选的位置
+  - from: resources/videoscope-extension.zip
+    to: extension/videoscope-extension.zip
 # 纯 JS 写 Windows exe 资源，绕开 wine
 afterPack: scripts/after-pack.cjs
 # Chrome 插件通过 videoscope:// 唤起应用

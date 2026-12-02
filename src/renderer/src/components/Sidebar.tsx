@@ -7,8 +7,8 @@ import {
   Link2,
   PanelLeftClose,
   PanelLeftOpen,
-  Settings2,
-  Sparkles
+  Puzzle,
+  Settings2
 } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp, type PageKey } from '../lib/store'
@@ -36,8 +36,19 @@ export default function Sidebar() {
   const tasks = useApp((s) => s.tasks)
   const transcripts = useApp((s) => s.transcripts)
   const collections = useApp((s) => s.collections)
+  const toast = useApp((s) => s.toast)
 
   const running = tasks.filter((t) => t.status === 'running' || t.status === 'queued').length
+
+  /** 浏览器插件：把随包的扩展 zip 另存出来，用户解压后「加载已解压的扩展程序」即可 */
+  const downloadExtension = async (): Promise<void> => {
+    const r = await api.app.downloadExtension()
+    if (r.ok) {
+      toast('插件已保存，解压后在 chrome://extensions 里加载', 'ok')
+    } else if (!r.canceled) {
+      toast(r.error || '插件导出失败', 'error')
+    }
+  }
 
   return (
     <aside className={cn('sidebar', collapsed && 'collapsed')}>
@@ -106,37 +117,56 @@ export default function Sidebar() {
       </nav>
 
       <div className="sidebar-foot">
-        {collapsed ? (
-          <Tooltip content="技术文档">
-            <button className="github-link docs-link" onClick={() => void api.app.openDocs()} aria-label="技术文档">
-              <BookOpen size={15} />
+        <div className="foot-links">
+          {collapsed ? (
+            <Tooltip content="技术文档">
+              <button
+                className="foot-link icon-only"
+                onClick={() => void api.app.openDocs()}
+                aria-label="技术文档"
+              >
+                <BookOpen size={15} />
+              </button>
+            </Tooltip>
+          ) : (
+            <button className="foot-link" onClick={() => void api.app.openDocs()}>
+              <BookOpen size={14} />
+              <span>技术文档</span>
             </button>
-          </Tooltip>
-        ) : (
-          <button className="github-link docs-link" onClick={() => void api.app.openDocs()}>
-            <BookOpen size={15} />
-            <span>技术文档</span>
-          </button>
-        )}
+          )}
 
-        {collapsed ? (
+          {collapsed ? (
+            <Tooltip content="下载浏览器插件">
+              <button
+                className="foot-link icon-only"
+                onClick={() => void downloadExtension()}
+                aria-label="下载浏览器插件"
+              >
+                <Puzzle size={15} />
+              </button>
+            </Tooltip>
+          ) : (
+            <button className="foot-link" onClick={() => void downloadExtension()}>
+              <Puzzle size={14} />
+              <span>浏览器插件</span>
+            </button>
+          )}
+        </div>
+
+        {/* 点赞支持只保留一个图标，文字放在 hover 提示里 */}
+        <div className="foot-meta">
           <Tooltip content="欢迎点赞支持一下～">
-            <a className="github-link" href={GITHUB_URL} target="_blank" rel="noreferrer" aria-label="欢迎点赞支持一下～">
-              <Github size={15} />
+            <a
+              className="foot-github"
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noreferrer"
+              aria-label="欢迎点赞支持一下～"
+            >
+              <Github size={14} />
             </a>
           </Tooltip>
-        ) : (
-          <a className="github-link" href={GITHUB_URL} target="_blank" rel="noreferrer">
-            <Github size={15} />
-            <span>欢迎点赞支持一下～</span>
-          </a>
-        )}
-        {!collapsed && (
-          <div className="row" style={{ padding: '0 8px', color: 'var(--text-3)', fontSize: 10.5 }}>
-            <Sparkles size={11} />
-            <span>主题与引擎状态已移到「设置」</span>
-          </div>
-        )}
+        </div>
       </div>
     </aside>
   )

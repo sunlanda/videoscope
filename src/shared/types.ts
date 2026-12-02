@@ -405,5 +405,19 @@ export interface AppApi {
     onMenuImport(cb: (paths: string[]) => void): () => void
     /** 打开内置的 VitePress 使用手册（独立窗口，离线可读） */
     openDocs(): Promise<void>
+    /** 导出随包的 Chrome 插件压缩包：弹保存对话框，存完定位到文件 */
+    downloadExtension(): Promise<{ ok: boolean; path?: string; error?: string; canceled?: boolean }>
+    /** 打开日志文件夹（白屏 / 报错时的自救入口） */
+    openLogs(): Promise<void>
+    /** 诊断信息：版本、日志路径、最近日志内容 */
+    diagnostics(): Promise<{ version: string; logPath: string; tail: string }>
+    /** 渲染进程的错误上报，落到主进程日志文件 */
+    reportError(payload: {
+      level?: 'warn' | 'error'
+      scope?: string
+      message: string
+      stack?: string
+      extra?: unknown
+    }): void
   }
 }

@@ -430,7 +430,7 @@ export function createMockApi(): AppApi {
     },
     app: {
       info: async () => ({
-        version: '1.0.3',
+        version: '1.0.4',
         dataDir: '/Users/demo/VideoScope',
         electron: 'web',
         node: 'web'
@@ -478,7 +478,11 @@ export function createMockApi(): AppApi {
       cleanCache: async () => ({ ok: true, freed: 257 * 1024 ** 2 }),
       onDeepLink: () => () => {},
       onMenuImport: () => () => {},
-      openDocs: async () => {}
+      openDocs: async () => {},
+      downloadExtension: async () => ({ ok: false, error: '浏览器预览模式不支持导出插件' }),
+      openLogs: async () => {},
+      diagnostics: async () => ({ version: '1.0.3', logPath: '（浏览器预览无日志）', tail: '' }),
+      reportError: () => {}
     }
   }
 }

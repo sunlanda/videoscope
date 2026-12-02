@@ -99,14 +99,18 @@
   }
 
   /* ------------------------------ 定位 ------------------------------ */
+  // 播放器自己的控件（进度条、全屏、设置）都挤在右下角，按钮整体再往上抬一截
+  const BOTTOM_LIFT = 60
+
   function place(v) {
     const btn = ensureBtn()
     const r = v.getBoundingClientRect()
-    // 右下方内缩，避开播放器的全屏 / 设置按钮
     const w = btn.offsetWidth || 118
     const h = btn.offsetHeight || 30
     const left = Math.min(innerWidth - w - 8, Math.max(8, r.right - w - 14))
-    const top = Math.min(innerHeight - h - 8, Math.max(8, r.bottom - h - 14))
+    // 上抬后仍要留在视频范围内，短播放器时不至于飘到画面上方
+    const wanted = r.bottom - h - 14 - BOTTOM_LIFT
+    const top = Math.min(innerHeight - h - 8, Math.max(Math.max(8, r.top + 8), wanted))
     btn.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`
   }
 

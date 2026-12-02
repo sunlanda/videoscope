@@ -1,5 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, shell } from 'electron'
 import path from 'node:path'
+import fs from 'node:fs'
 import { setupUserDataDir } from './migrate'
 
 // 必须在任何模块读取 userData 之前完成目录迁移（改名导致的老数据保留）
@@ -27,6 +28,8 @@ import { clearPosterCache, makePoster, posterDataUrl } from './poster'
 import { parseDeepLink } from './deeplink'
 import { buildAppMenu } from './menu'
 import { openDocsWindow, registerDocsProtocol } from './docs'
+import { errorOf, info, initLogging, log, logFilePath, openLogDir, tail } from './logger'
+import { installAppGuards, installWindowGuards } from './window-guard'
 
 let win: BrowserWindow | null = null
 
@@ -37,6 +40,14 @@ const PROTOCOL = 'videoscope'
 
 /** Finder / Dock / 窗口 / 应用内品牌区共用同一份 logo */
 const APP_ICON = nativeImage.createFromPath(path.join(__dirname, '../../resources/icon.png'))
+
+/** 随包分发的 Chrome 插件压缩包（由 scripts/build-extension.cjs 生成） */
+function extensionZipPath(): string | null {
+  const p = app.isPackaged
+    ? path.join(process.resourcesPath, 'extension', 'videoscope-extension.zip')
+    : path.join(app.getAppPath(), 'resources', 'videoscope-extension.zip')
+  return fs.existsSync(p) ? p : null
+}
 
 function handleDeepLink(raw: string): void {
   const input = parseDeepLink(raw)
@@ -78,6 +89,14 @@ app.on('open-url', (e, url) => {
   handleDeepLink(url)
 })
 
+/** 主进程里任何没被 catch 的异常都写进日志，避免「悄无声息地白屏」 */
+process.on('uncaughtException', (err) => {
+  errorOf('main', '未捕获异常', err)
+})
+process.on('unhandledRejection', (reason) => {
+  errorOf('main', '未处理的 Promise 拒绝', reason)
+})
+
 function send(channel: string, payload: unknown): void {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
 }
@@ -101,6 +120,9 @@ function createWindow(): void {
   })
 
   win.once('ready-to-show', () => win?.show())
+
+  // 白屏 / 崩溃 / 加载失败的最后一道防线，事件全部落盘
+  installWindowGuards(win)
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url)
@@ -260,11 +282,61 @@ function registerIpc(): void {
   }))
   ipcMain.handle('app:storage', () => storageStats())
   ipcMain.handle('app:openDocs', () => openDocsWindow(APP_ICON))
+
+  /** 侧栏「浏览器插件」：把随包的扩展 zip 另存出来，并定位到文件，用户直接解压即可 */
+  ipcMain.handle('app:downloadExtension', async () => {
+    const src = extensionZipPath()
+    if (!src) {
+      return { ok: false, error: '安装包里没有找到插件压缩包，请重新安装应用' }
+    }
+    const parent = win && !win.isDestroyed() ? win : null
+    const name = `VideoScope-Extension-${app.getVersion()}.zip`
+    const opts = {
+      title: '保存 Chrome 插件',
+      defaultPath: path.join(app.getPath('downloads'), name),
+      filters: [{ name: 'ZIP 压缩包', extensions: ['zip'] }]
+    }
+    const r = parent ? await dialog.showSaveDialog(parent, opts) : await dialog.showSaveDialog(opts)
+    if (r.canceled || !r.filePath) return { ok: false, canceled: true }
+    try {
+      fs.copyFileSync(src, r.filePath)
+      shell.showItemInFolder(r.filePath)
+      info('extension', '插件包已导出', r.filePath)
+      return { ok: true, path: r.filePath }
+    } catch (e) {
+      errorOf('extension', '插件包导出失败', e)
+      return { ok: false, error: e instanceof Error ? e.message : String(e) }
+    }
+  })
   ipcMain.handle('app:cleanCache', () => {
     const r = cleanCache()
     clearPosterCache()
     return r
   })
+
+  /* ------------------------- 错误上报与诊断 ------------------------- */
+
+  /** 渲染进程的 ErrorBoundary / window.onerror / 未处理 Promise 都汇总到这里 */
+  ipcMain.handle(
+    'log:report',
+    (
+      _e,
+      payload: { level?: 'warn' | 'error'; scope?: string; message: string; stack?: string; extra?: unknown }
+    ) => {
+      log(
+        payload.level === 'warn' ? 'WARN' : 'ERROR',
+        `renderer:${payload.scope || 'ui'}`,
+        payload.message,
+        { stack: payload.stack, extra: payload.extra }
+      )
+    }
+  )
+  ipcMain.handle('app:openLogs', () => openLogDir())
+  ipcMain.handle('app:diagnostics', () => ({
+    version: app.getVersion(),
+    logPath: logFilePath(),
+    tail: tail(200)
+  }))
 }
 
 /* -------------------------------- 启动 -------------------------------- */
@@ -283,6 +355,8 @@ if (!gotLock) {
   })
 
   app.whenReady().then(() => {
+    initLogging()
+    installAppGuards()
     app.setName('VideoScope')
     // macOS 的 Dock 图标默认取 bundle icon；这里再显式指定一次，确保与窗口/应用内一致
     if (process.platform === 'darwin' && !APP_ICON.isEmpty()) app.dock?.setIcon(APP_ICON)
@@ -306,6 +380,13 @@ if (!gotLock) {
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
     })
+  }).catch((err) => {
+    errorOf('main', '启动失败', err)
+    dialog.showErrorBox(
+      'VideoScope 启动失败',
+      `应用没能完成初始化：\n${err instanceof Error ? err.message : String(err)}\n\n诊断日志：${logFilePath()}`
+    )
+    app.quit()
   })
 
   app.on('window-all-closed', () => {

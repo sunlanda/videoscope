@@ -1,7 +1,7 @@
 # VideoScope
 
 [![GitHub](https://img.shields.io/badge/github-videoscope-FB7299?style=flat-square&logo=github)](https://github.com/sunlanda/videoscope)
-[![Release](https://img.shields.io/badge/release-v1.0.3-FB7299?style=flat-square)](https://github.com/sunlanda/videoscope/releases)
+[![Release](https://img.shields.io/badge/release-v1.0.4-FB7299?style=flat-square)](https://github.com/sunlanda/videoscope/releases)
 
 把视频和音频变成**能读、能搜、能追问**的文稿。全部在本机完成，不上传视频，不需要注册账号。
 
@@ -15,10 +15,10 @@
 
 | 你的设备 | 下载文件 | 怎么判断 |
 | --- | --- | --- |
-| Mac（M1 / M2 / M3 / M4，2020 年后） | `VideoScope-1.0.3-arm64.dmg` | 苹果菜单 → 关于本机 → 芯片名含 Apple / M 系列 |
-| Mac（Intel 处理器） | `VideoScope-1.0.3-x64.dmg` | 关于本机 → 处理器写 Intel |
-| Windows（Intel / AMD，绝大多数） | `VideoScope-1.0.3-x64.exe` | 设置 → 系统 → 关于 → 系统类型写「64 位操作系统，基于 x64 的处理器」 |
-| Windows（骁龙 / Surface ARM） | `VideoScope-1.0.3-arm64.exe` | 同上位置写「基于 ARM 的处理器」 |
+| Mac（M1 / M2 / M3 / M4，2020 年后） | `VideoScope-1.0.4-arm64.dmg` | 苹果菜单 → 关于本机 → 芯片名含 Apple / M 系列 |
+| Mac（Intel 处理器） | `VideoScope-1.0.4-x64.dmg` | 关于本机 → 处理器写 Intel |
+| Windows（Intel / AMD，绝大多数） | `VideoScope-1.0.4-x64.exe` | 设置 → 系统 → 关于 → 系统类型写「64 位操作系统，基于 x64 的处理器」 |
+| Windows（骁龙 / Surface ARM） | `VideoScope-1.0.4-arm64.exe` | 同上位置写「基于 ARM 的处理器」 |
 
 > 不确定 Mac 架构？点左上角苹果图标 →「关于本机」，看「芯片」一行。
 
@@ -140,15 +140,17 @@ brew install ffmpeg whisper-cpp yt-dlp
 **安装**（三步）
 
 1. 装好桌面端并**启动过一次** —— 首次启动会把 `videoscope://` 注册给系统。
-2. 去 [Releases 页面](https://github.com/sunlanda/videoscope/releases) 下载 `VideoScope-Extension-1.0.3.zip` 并解压（从源码用的可直接指向仓库里的 `chrome-extension/` 目录）。
+2. 在应用里点左下角的 **「浏览器插件」**，选保存位置，会直接导出一份 `VideoScope-Extension-1.0.4.zip` 并定位到文件；解压到固定目录（比如「文稿/VideoScope 插件」）。也可以去 [Releases 页面](https://github.com/sunlanda/videoscope/releases) 下载同一个包。
 3. Chrome 打开 `chrome://extensions` → 右上角开「开发者模式」→ 点「加载已解压的扩展程序」，选解压出来的目录。
 
 **用法**
 
-- 鼠标移到任意网页视频上（或视频正在播放），右下角出现粉色 **VideoScope** 按钮。
+- 鼠标移到任意网页视频上（或视频正在播放），右下角出现粉色 **VideoScope** 按钮。按钮比播放器控件**高约 60px**，不会压住进度条与全屏/设置按钮。
 - 点一下 → 浏览器问「是否打开 VideoScope」→ 打开 → 应用切前台，在线页多一条任务。
 - 按钮不出现的站点，点工具栏图标 → 「解析当前页面」。
 - 弹窗里可以关掉浮层，或调「最小视频宽度」（默认 320px）以避开小广告播放器。
+
+![按钮位置：比控件高出一截](docs-site/public/ext/button-placement.jpg)
 
 插件只认 DOM 里的 `<video>`，不碰任何站点的私有 API，所以 B站、抖音、小红书、YouTube、自建播放器都能用，也不会因改版失效。权限只有 `storage` + `activeTab` + host，不上传任何页面内容。
 
@@ -247,7 +249,7 @@ ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ npm install
 ```bash
 npm run build       # 三端构建到 out/
 npm run typecheck   # 主进程 + 渲染进程类型检查
-npm run verify      # 44 项算法自检（字幕解析、切块、中文召回、停顿排版、深链解析等）
+npm run verify      # 42 项算法自检（字幕解析、切块、中文召回、停顿排版、深链解析等）
 npm run e2e         # 端到端真实转写（临时 userData + 模型软链）
 ```
 

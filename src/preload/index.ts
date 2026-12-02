@@ -95,7 +95,15 @@ const api: AppApi = {
       ipcRenderer.on('menu:import', handler)
       return () => ipcRenderer.removeListener('menu:import', handler)
     },
-    openDocs: () => ipcRenderer.invoke('app:openDocs')
+    openDocs: () => ipcRenderer.invoke('app:openDocs'),
+    downloadExtension: () => ipcRenderer.invoke('app:downloadExtension'),
+    openLogs: () => ipcRenderer.invoke('app:openLogs'),
+    diagnostics: () => ipcRenderer.invoke('app:diagnostics'),
+    reportError: (payload) => {
+      try {
+        void ipcRenderer.invoke('log:report', payload)
+      } catch {}
+    }
   }
 }
 

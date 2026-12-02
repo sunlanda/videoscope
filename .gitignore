@@ -20,3 +20,6 @@ scripts/.fmt.cjs
 
 /index-*.js
 tests/.deeplink.cjs
+
+# 插件 zip 由 npm run extension:build 生成，随包分发
+resources/videoscope-extension.zip

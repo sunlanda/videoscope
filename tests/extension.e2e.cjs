@@ -109,12 +109,13 @@ app.whenReady().then(async () => {
   ok(s.visible === '1', '视频播放时按钮自动显示')
   ok(s.opacity === '1' && s.pointer === 'auto', '显示状态下可点击（opacity 1 / pointer-events auto）')
 
-  // 定位：应贴在视频右下角内侧，不能跑到视频框外或屏幕外
+  // 定位：贴视频右下角，但整体上抬约 60px，避开播放器自己的进度条 / 全屏按钮
   if (s.btn && s.video) {
     const inRight = Math.abs(s.btn.x + s.btn.w - s.video.right) < 40
-    const inBottom = Math.abs(s.btn.y + s.btn.h - s.video.bottom) < 40
-    ok(inRight && inBottom, '按钮贴住视频右下角（避开播放器控件区）', JSON.stringify({ btn: s.btn, video: s.video }))
+    const gap = s.video.bottom - (s.btn.y + s.btn.h)
+    ok(inRight && gap > 55 && gap < 95, `按钮在右下角且上抬避开控件（距底边 ${Math.round(gap)}px）`, JSON.stringify({ btn: s.btn, video: s.video }))
     ok(s.btn.x >= 0 && s.btn.y >= 0, '按钮没有跑到视口外')
+    ok(s.btn.y >= s.video.y, '上抬后仍留在视频画面内')
   }
 
   // 品牌色：这次顺手修的点，防止再退化回紫色

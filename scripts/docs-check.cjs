@@ -82,6 +82,29 @@ app.whenReady().then(async () => {
     await win.loadURL('vsdocs://docs/guide/faq.html')
     await wait(1000)
     fs.writeFileSync('/tmp/vs-docs-faq.png', (await win.capturePage()).toPNG())
+
+    // 插件教程页：重点确认三张图在自定义协议下能真的加载出来
+    await win.loadURL('vsdocs://docs/guide/chrome-extension.html')
+    await wait(1600)
+    const ext = await win.webContents.executeJavaScript(`(() => {
+      const imgs = [...document.querySelectorAll('.vp-doc img')].map((i) => ({
+        src: i.getAttribute('src'),
+        w: i.naturalWidth,
+        h: i.naturalHeight,
+        ok: i.naturalWidth > 0
+      }))
+      return {
+        title: document.title,
+        h1: document.querySelector('h1')?.textContent?.trim() || '',
+        imgCount: imgs.length,
+        broken: imgs.filter((i) => !i.ok).map((i) => i.src),
+        imgs
+      }
+    })()`)
+    console.log('EXT', JSON.stringify(ext))
+    await win.webContents.executeJavaScript('window.scrollTo(0, 0)')
+    await wait(300)
+    fs.writeFileSync('/tmp/vs-docs-ext.png', (await win.capturePage()).toPNG())
     console.log('DONE')
   } catch (e) {
     console.error('FAIL', e)
