@@ -8,6 +8,16 @@ files:
   - resources/icon.png
   - package.json
   - '!**/*.map'
+  # pdfjs-dist 整个包 37MB，文本抽取只用到 legacy 构建 + cmaps + 标准字体，
+  # 其余（新版构建、web 查看器、types、wasm 图像解码）全部排除，省约 19MB
+  - '!node_modules/pdfjs-dist/build/**'
+  - '!node_modules/pdfjs-dist/web/**'
+  - '!node_modules/pdfjs-dist/legacy/web/**'
+  - '!node_modules/pdfjs-dist/types/**'
+  - '!node_modules/pdfjs-dist/wasm/**'
+  - '!node_modules/pdfjs-dist/image_decoders/**'
+  - '!node_modules/pdfjs-dist/legacy/image_decoders/**'
+  - '!node_modules/pdfjs-dist/iccs/**'
 asar: true
 # 内置使用手册（VitePress 构建产物），运行时用 vsdocs:// 协议读
 extraResources:

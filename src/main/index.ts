@@ -10,7 +10,8 @@ import { getSettings, saveSettings } from './settings'
 import { cleanCache, dirs, setDataRoot, storageStats } from './storage'
 import { checkFfmpeg, checkFfprobe, MEDIA_EXT } from './media'
 import { checkFasterWhisper, checkWhisperCpp, listModels } from './whisper'
-import { expandUrl, ytdlpStatus, workdirFor } from './online'
+import { downloadDirInfo, expandUrl, ytdlpStatus, workdirFor } from './online'
+import { DOC_EXTS, importDocuments } from './docimport'
 import { listModels as listApiModels, probeOllama, testChat, testEmbed } from './llm'
 import { tasks } from './tasks'
 import { exportTranscript, getTranscript, listTranscripts, removeTranscript, saveTranscript } from './transcripts'
@@ -187,6 +188,19 @@ function registerIpc(): void {
     return r.canceled ? [] : r.filePaths
   })
 
+  ipcMain.handle('dialog:pickDocs', async () => {
+    const r = await dialog.showOpenDialog({
+      title: '导入文档到文稿库（可多选）',
+      properties: ['openFile', 'multiSelections'],
+      filters: [
+        { name: '文档', extensions: DOC_EXTS.map((e) => e.replace('.', '')) },
+        { name: '文本类', extensions: ['txt', 'md', 'srt', 'vtt', 'html'] },
+        { name: '全部文件', extensions: ['*'] }
+      ]
+    })
+    return r.canceled ? [] : r.filePaths
+  })
+
   ipcMain.handle('dialog:pickFile', async (_e, title: string, filters) => {
     const r = await dialog.showOpenDialog({
       title,
@@ -209,6 +223,7 @@ function registerIpc(): void {
   ipcMain.handle('tasks:retry', (_e, id: string) => tasks.retry(id))
   ipcMain.handle('tasks:remove', (_e, id: string) => tasks.remove(id))
   ipcMain.handle('tasks:clearFinished', () => tasks.clearFinished())
+  ipcMain.handle('tasks:sourceFile', (_e, id: string) => tasks.sourceFile(id))
   ipcMain.handle('tasks:expand', (_e, url: string) => expandUrl(url))
   ipcMain.handle('tasks:thumb', async (_e, id: string) => {
     const hit = posterDataUrl(id)
@@ -234,6 +249,7 @@ function registerIpc(): void {
   ipcMain.handle('transcripts:list', () => listTranscripts())
   ipcMain.handle('transcripts:get', (_e, id: string) => getTranscript(id))
   ipcMain.handle('transcripts:remove', (_e, id: string) => removeTranscript(id))
+  ipcMain.handle('docs:import', (_e, paths: string[]) => importDocuments(paths))
   ipcMain.handle('transcripts:rename', (_e, id: string, title: string) => {
     const t = getTranscript(id)
     if (!t) return null
@@ -281,6 +297,10 @@ function registerIpc(): void {
     node: process.versions.node
   }))
   ipcMain.handle('app:storage', () => storageStats())
+  ipcMain.handle('app:downloadDir', () => {
+    const info = downloadDirInfo()
+    return { ...info, keepAudio: !!getSettings().keepAudio }
+  })
   ipcMain.handle('app:openDocs', () => openDocsWindow(APP_ICON))
 
   /** 侧栏「浏览器插件」：把随包的扩展 zip 另存出来，并定位到文件，用户直接解压即可 */

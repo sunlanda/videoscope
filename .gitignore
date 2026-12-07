@@ -10,6 +10,7 @@ docs-site/.vitepress/dist
 docs-site/.vitepress/cache
 scripts/.verify.cjs
 scripts/.e2e.cjs
+scripts/.docimport.cjs
 scripts/.tune*.cjs
 scripts/.fmt-check.cjs
 scripts/.fmt.cjs
@@ -23,3 +24,4 @@ tests/.deeplink.cjs
 
 # 插件 zip 由 npm run extension:build 生成，随包分发
 resources/videoscope-extension.zip
+docs-site/.vitepress/.temp

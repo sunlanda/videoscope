@@ -8,6 +8,7 @@ import {
   Download,
   FileText,
   Film,
+  FolderOpen,
   Link2,
   RotateCw,
   Trash2,
@@ -65,6 +66,16 @@ export default function TaskCard({ task, index = 0 }: { task: MediaTask; index?:
 
   const active = task.status === 'running' || task.status === 'queued'
   const pct = task.progress === null ? null : Math.round((task.progress || 0) * 100)
+
+  /** 打开源文件所在的系统文件夹；文件被清理过就告诉用户去哪找回来 */
+  const revealSource = async () => {
+    const info = await api.tasks.sourceFile(task.id)
+    if (info.exists && info.path) {
+      await api.shell.showItemInFolder(info.path)
+      return
+    }
+    toast('源文件已被清理。设置 → 通用 → 打开「保留下载的音频」后，之后的下载会留在本机', 'info')
+  }
 
   return (
     <motion.div
@@ -195,6 +206,11 @@ export default function TaskCard({ task, index = 0 }: { task: MediaTask; index?:
           <span className="muted row" style={{ fontSize: 11, gap: 4 }}>
             <Clock size={11} /> {task.startedAt ? `${Math.max(0, Math.round((Date.now() - task.startedAt) / 1000))}s` : ''}
           </span>
+        )}
+        {task.sourceFile && (
+          <Button size="sm" variant="ghost" icon={<FolderOpen size={12} />} onClick={() => void revealSource()}>
+            查看源文件
+          </Button>
         )}
         {task.kind === 'online' && (
           <Button

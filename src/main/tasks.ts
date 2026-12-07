@@ -84,6 +84,7 @@ export class TaskManager {
         progress: 0,
         logs: [],
         createdAt: Date.now(),
+        sourceFile: input.kind === 'local' ? input.source : undefined,
         meta: input.meta
       }
       this.addLog(t, input.kind === 'local' ? `加入队列：${path.basename(input.source)}` : `加入队列：${input.source}`, 'info')
@@ -124,6 +125,7 @@ export class TaskManager {
     t.finishedAt = undefined
     t.logs = []
     t.transcriptId = undefined
+    t.sourceFile = t.kind === 'local' ? t.source : undefined
     this.addLog(t, '重新开始解析', 'stage')
     this.touch(t)
     this.pump()
@@ -142,6 +144,22 @@ export class TaskManager {
     if (!t || t.poster === poster) return
     t.poster = poster
     this.touch(t)
+  }
+
+  /**
+   * 源文件在哪：在线任务返回 yt-dlp 落盘的音视频，本地任务直接是原文件。
+   * 文件可能已经被清理（关闭「保留下载的音频」时），所以同时给出所在目录。
+   */
+  sourceFile(id: string): { path: string | null; exists: boolean; dir: string | null } {
+    const t = this.tasks.get(id)
+    if (!t) return { path: null, exists: false, dir: null }
+    const p = t.sourceFile || (t.kind === 'local' ? t.source : null)
+    if (!p) return { path: null, exists: false, dir: null }
+    let exists = false
+    try {
+      exists = fs.existsSync(p)
+    } catch {}
+    return { path: p, exists, dir: exists ? path.dirname(p) : workdirFor(t.id) }
   }
 
   clearFinished(): void {
@@ -306,7 +324,9 @@ export class TaskManager {
               onProgress: (r) => this.setProgress(t, r, `下载音频 ${(r * 100).toFixed(0)}%`)
             })
             audioInput = dl.file
+            t.sourceFile = dl.file
             if (dl.title && !t.title) t.title = dl.title
+            this.addLog(t, `已下载到：${dl.file}`, 'info')
           }
           const wav = path.join(workdir, 'audio.wav')
           this.setStage(t, 'extract', '提取音轨…')

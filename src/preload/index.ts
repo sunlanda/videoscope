@@ -9,6 +9,7 @@ const api: AppApi = {
   },
   dialog: {
     pickMedia: () => ipcRenderer.invoke('dialog:pickMedia'),
+    pickDocs: () => ipcRenderer.invoke('dialog:pickDocs'),
     pickFile: (title, filters) => ipcRenderer.invoke('dialog:pickFile', title, filters),
     pickDir: () => ipcRenderer.invoke('dialog:pickDir'),
     pathForFile: (file: File) => {
@@ -18,6 +19,9 @@ const api: AppApi = {
         return (file as unknown as { path?: string })?.path || ''
       }
     }
+  },
+  docs: {
+    import: (paths) => ipcRenderer.invoke('docs:import', paths)
   },
   engines: {
     probe: (force) => ipcRenderer.invoke('engines:probe', force)
@@ -31,6 +35,7 @@ const api: AppApi = {
     clearFinished: () => ipcRenderer.invoke('tasks:clearFinished'),
     expand: (url) => ipcRenderer.invoke('tasks:expand', url),
     thumb: (id) => ipcRenderer.invoke('tasks:thumb', id),
+    sourceFile: (id) => ipcRenderer.invoke('tasks:sourceFile', id),
     onEvent: (cb) => {
       const handler = (_e: unknown, payload: ProgressEvent) => cb(payload)
       ipcRenderer.on('tasks:event', handler)
@@ -84,6 +89,7 @@ const api: AppApi = {
   app: {
     info: () => ipcRenderer.invoke('app:info'),
     storage: () => ipcRenderer.invoke('app:storage'),
+    downloadDir: () => ipcRenderer.invoke('app:downloadDir'),
     cleanCache: () => ipcRenderer.invoke('app:cleanCache'),
     onDeepLink: (cb) => {
       const handler = (_e: unknown, payload: DeepLinkInput) => cb(payload)

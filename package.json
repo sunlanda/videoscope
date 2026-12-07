@@ -1,6 +1,6 @@
 {
   "name": "videoscope",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "description": "VideoScope - 本地音视频文稿解析 + 在线视频抓取 + IP 知识库问答（Electron 桌面端）",
   "author": "landa",
@@ -10,9 +10,10 @@
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "pack:mac": "npm run build && npm run docs:build && npm run extension:build && electron-builder --mac",
-    "pack:win": "npm run build && npm run docs:build && npm run extension:build && electron-builder --win",
-    "pack:dir": "npm run build && npm run docs:build && npm run extension:build && electron-builder --dir",
+    "pack:mac": "npm run dmg:clean && npm run build && npm run docs:build && npm run extension:build && electron-builder --mac",
+    "pack:win": "npm run dmg:clean && npm run build && npm run docs:build && npm run extension:build && electron-builder --win",
+    "pack:dir": "npm run dmg:clean && npm run build && npm run docs:build && npm run extension:build && electron-builder --dir",
+    "dmg:clean": "node scripts/clean-dmg-mounts.cjs",
     "verify": "esbuild scripts/verify.ts --bundle --platform=node --format=cjs --alias:@shared=./src/shared --external:electron --outfile=scripts/.verify.cjs && ELECTRON_RUN_AS_NODE=1 electron scripts/.verify.cjs",
     "e2e": "esbuild scripts/e2e.ts --bundle --platform=node --format=cjs --alias:@shared=./src/shared --external:electron --outfile=scripts/.e2e.cjs && electron scripts/.e2e.cjs",
     "shot": "electron scripts/shot.cjs",
@@ -22,7 +23,8 @@
     "test:ext:e2e": "npx esbuild src/main/deeplink.ts --bundle --platform=node --format=cjs --outfile=tests/.deeplink.cjs && env -u ELECTRON_RUN_AS_NODE electron tests/extension.e2e.cjs",
     "test:ext:live": "npx esbuild src/main/deeplink.ts --bundle --platform=node --format=cjs --outfile=tests/.deeplink.cjs && node tests/extension.test.cjs --live",
     "test:ext:all": "npm run test:ext && npm run test:ext:e2e",
-    "extension:build": "node scripts/build-extension.cjs"
+    "extension:build": "node scripts/build-extension.cjs",
+    "test:doc": "npx esbuild scripts/docimport-check.ts --bundle --platform=node --format=cjs --alias:@shared=./src/shared --external:electron --external:pdfjs-dist --outfile=scripts/.docimport.cjs && ELECTRON_RUN_AS_NODE=1 electron scripts/.docimport.cjs"
   },
   "devDependencies": {
     "@radix-ui/react-dialog": "^1.1.2",
@@ -50,5 +52,8 @@
     "vite": "^5.4.11",
     "vitepress": "^1.6.4",
     "zustand": "^5.0.1"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438"
   }
 }

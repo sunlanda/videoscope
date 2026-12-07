@@ -9,7 +9,7 @@ import { chunkTranscript, composeParagraphs } from '../src/main/transcripts'
 import { bm25Scores, hashEmbed, tokenize } from '../src/main/rag'
 import { formatTranscript } from '../src/main/format'
 import { parseDeepLink } from '../src/main/deeplink'
-import { formatSelector } from '../src/main/online'
+import { formatSelector, safeMediaName } from '../src/main/online'
 import { platformOf } from '@shared/platform'
 import { imageMime } from '../src/main/image'
 import type { Transcript } from '@shared/types'
@@ -161,5 +161,13 @@ assert(imageMime(Buffer.from('RIFF0000WEBPVP8 ')) === 'image/webp', 'WebP 文件
 assert(imageMime(Buffer.from('0000ftypavif')) === 'image/avif', 'AVIF 文件头识别')
 assert(imageMime(Buffer.from('<html>error</html>')) === null, 'HTML 错误页不会冒充图片')
 assert(imageMime(Buffer.from([])) === null, '空文件直接判失败')
+
+/* 9. 下载文件名：自定义下载目录用视频标题命名 */
+const name = safeMediaName('【访谈】居民资产负债表 / 收缩: 2026?*', '.mp4')
+assert(name.endsWith('.mp4'), '下载文件名保留扩展名')
+assert(!/[\\/:*?"<>|]/.test(name), '下载文件名去掉各平台非法字符')
+assert(name.includes('居民资产负债表'), '下载文件名保留中文标题')
+assert(safeMediaName('   ', '.m4a').length > 5, '空标题有兜底文件名')
+assert(safeMediaName('长'.repeat(220), '.mp4').length <= 120 + 4, '超长标题被截断')
 
 console.log('\n完成。')

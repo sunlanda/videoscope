@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "VideoScope 视频嗅探",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "网页视频右下角一键唤起 VideoScope，把 B 站 / 抖音 / 小红书 / YouTube 的视频丢进本机转写队列。",
   "permissions": [
     "storage",

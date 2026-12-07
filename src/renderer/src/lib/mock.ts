@@ -137,6 +137,7 @@ const demoTasks: MediaTask[] = [
     progress: 0.58,
     durationSec: 4210,
     message: 'Whisper 识别中 58%',
+    sourceFile: '/Users/demo/2026 年中策略会 完整版.mp4',
     createdAt: Date.now() - 240_000,
     startedAt: Date.now() - 200_000,
     logs: [
@@ -173,6 +174,7 @@ const demoTasks: MediaTask[] = [
     progress: 1,
     durationSec: 2710,
     message: '完成 · 8200 字',
+    sourceFile: '/Users/demo/cache/tasks/t_demo_done/audio.mp3',
     transcriptId: 'tr_demo3',
     engine: 'whisper.cpp',
     createdAt: Date.now() - 3600_000 * 7,
@@ -271,9 +273,17 @@ export function createMockApi(): AppApi {
     },
     dialog: {
       pickMedia: async () => [],
+      pickDocs: async () => [],
       pickFile: async () => null,
       pickDir: async () => null,
       pathForFile: (f: File) => (f as unknown as { path?: string })?.path || f.name
+    },
+    docs: {
+      import: async (paths: string[]) => ({
+        ok: false,
+        created: [],
+        failed: paths.map((p) => ({ path: p, error: '浏览器预览模式不支持文档导入' }))
+      })
     },
     engines: { probe: async () => engineProbe },
     tasks: {
@@ -333,6 +343,7 @@ export function createMockApi(): AppApi {
       },
       clearFinished: async () => {},
       thumb: async () => null,
+      sourceFile: async () => ({ path: null, exists: false, dir: null }),
       expand: async (url) => ({
         ok: true,
         items: Array.from({ length: 4 }).map((_, i) => ({
@@ -430,7 +441,7 @@ export function createMockApi(): AppApi {
     },
     app: {
       info: async () => ({
-        version: '1.0.4',
+        version: '1.0.5',
         dataDir: '/Users/demo/VideoScope',
         electron: 'web',
         node: 'web'
@@ -476,6 +487,12 @@ export function createMockApi(): AppApi {
         ]
       }),
       cleanCache: async () => ({ ok: true, freed: 257 * 1024 ** 2 }),
+      downloadDir: async () => ({
+        dir: '/Users/demo/Library/Application Support/video-analysis/cache/tasks',
+        defaultDir: '/Users/demo/Library/Application Support/video-analysis/cache/tasks',
+        custom: false,
+        keepAudio: false
+      }),
       onDeepLink: () => () => {},
       onMenuImport: () => () => {},
       openDocs: async () => {},

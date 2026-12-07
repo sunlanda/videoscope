@@ -306,6 +306,8 @@ export async function downloadAudio(
   const yt = await ensureYtdlp(opts.log)
   fs.mkdirSync(workdir, { recursive: true })
   const quality = getSettings().online.downloadQuality || 'audio'
+  // 一律先下到临时目录：取消/失败留下的半截文件随临时目录一起清掉，
+  // 也避免多个并发任务往同一个用户目录里写同名文件。
   const outTpl = path.join(workdir, 'audio.%(ext)s')
   const args = [
     ...yt.base,
@@ -331,6 +333,7 @@ export async function downloadAudio(
   opts.log?.(`下载画质：${qualityLabel(quality)}`)
 
   let title = ''
+  let savedPath = ''
   let lastPct = 0
   const r = await run(yt.cmd, args, {
     signal: opts.signal,
@@ -348,6 +351,13 @@ export async function downloadAudio(
       const fmt = /\[info\]\s+[\w-]+:\s+Downloading\s+(.+?)\s+format/i.exec(line)
       if (fmt) opts.log?.(`选中格式：${fmt[1].slice(0, 80)}`)
       if (line.startsWith('__TITLE__')) title = line.replace('__TITLE__', '').trim()
+      // --print after_move:filepath 会打一行绝对路径，最可靠
+      if (!savedPath && (line.startsWith('/') || /^[A-Za-z]:[\\/]/.test(line))) {
+        const candidate = line.trim()
+        try {
+          if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) savedPath = candidate
+        } catch {}
+      }
     }
   })
   if (opts.signal?.aborted) throw new Error('已取消')
@@ -356,13 +366,71 @@ export async function downloadAudio(
     throw new Error(`音频下载失败：${tail.slice(0, 300) || '未知错误'}`)
   }
 
-  const candidates = fs
-    .readdirSync(workdir)
-    .filter((f) => f.startsWith('audio.') && !/\.(part|ytdl|json|vtt|srt|jpg|jpeg|png|webp)$/i.test(f))
-    .map((f) => path.join(workdir, f))
-    .sort((a, b) => fs.statSync(b).size - fs.statSync(a).size)
-  if (!candidates.length) throw new Error('下载完成但未找到媒体文件')
-  return { file: candidates[0], title, durationSec }
+  let file = savedPath
+  if (!file || !fs.existsSync(file)) {
+    const candidates = fs
+      .readdirSync(workdir)
+      .filter((f) => f.startsWith('audio.') && !/\.(part|ytdl|json|vtt|srt|jpg|jpeg|png|webp|avif)$/i.test(f))
+      .map((f) => path.join(workdir, f))
+      .sort((a, b) => fs.statSync(b).size - fs.statSync(a).size)
+    if (!candidates.length) throw new Error('下载完成但未找到媒体文件')
+    file = candidates[0]
+  }
+
+  // 用户指定了下载目录：转写前就把文件挪过去，文件名用视频标题
+  const target = resolveDownloadDir(workdir, opts.log)
+  if (target.custom) {
+    const moved = moveInto(file, target.dir, title || titleFromFile(file))
+    if (moved) {
+      file = moved
+    } else {
+      opts.log?.(`无法写入 ${target.dir}，文件先留在临时目录`)
+    }
+  }
+  return { file, title, durationSec }
+}
+
+function titleFromFile(file: string): string {
+  return path.basename(file).replace(/^audio\./, '').replace(/\.[^.]+$/, '') || `VideoScope-${Date.now()}`
+}
+
+/** 把标题变成安全的文件名：去掉各平台非法字符，保留中文，限制长度 */
+export function safeMediaName(title: string, ext: string): string {
+  const cleaned = title
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[.\s]+|[.\s]+$/g, '')
+    .trim()
+  // 按码点截断，避免把 emoji / 生僻字的代理对切坏
+  const base = [...cleaned].slice(0, 120).join('').trim()
+  return `${base || `VideoScope-${Date.now()}`}${ext.startsWith('.') ? ext : `.${ext}`}`
+}
+
+/** 移动文件到目标目录；跨磁盘（外接硬盘）时退回复制 + 删除 */
+function moveInto(src: string, dir: string, title: string): string | null {
+  try {
+    const ext = path.extname(src) || ''
+    let dest = path.join(dir, safeMediaName(title, ext))
+    if (path.resolve(dest) === path.resolve(src)) return src
+    // Windows 的 rename 不能覆盖已存在的文件；同名旧文件先删掉，删不掉就换个名字
+    if (fs.existsSync(dest)) {
+      try {
+        fs.unlinkSync(dest)
+      } catch {
+        dest = path.join(dir, `${path.basename(dest, ext)} ${Date.now() % 100000}${ext}`)
+      }
+    }
+    try {
+      fs.renameSync(src, dest)
+    } catch (e: any) {
+      if (e?.code !== 'EXDEV') throw e
+      fs.copyFileSync(src, dest)
+      fs.unlinkSync(src)
+    }
+    return dest
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -471,6 +539,41 @@ export function workdirFor(id: string): string {
   const dir = path.join(dirs().cache, 'tasks', safeFileName(id, 40))
   fs.mkdirSync(dir, { recursive: true })
   return dir
+}
+
+/** 展开用户手输的 ~ / 开头的路径，避免把字面量 "~" 当目录名 */
+function expandHome(p: string): string {
+  if (!/^~(?=$|[\\/])/.test(p)) return p
+  return path.join(process.env.HOME || process.env.USERPROFILE || '', p.slice(1))
+}
+
+/**
+ * 下载落盘位置。
+ * - 用户指定了目录：直接用（不存在就创建），文件名用视频标题
+ * - 留空：落在任务的临时工作目录，转写后按 keepAudio 清理
+ */
+export function downloadDirInfo(): { dir: string; defaultDir: string; custom: boolean } {
+  const defaultDir = path.join(dirs().cache, 'tasks')
+  const raw = (getSettings().online.downloadDir || '').trim()
+  const custom = raw ? expandHome(raw) : ''
+  const dir = custom || defaultDir
+  try {
+    fs.mkdirSync(dir, { recursive: true })
+  } catch {}
+  return { dir, defaultDir, custom: !!custom }
+}
+
+/** 真正可用的下载目录：自定义目录不可写时退回临时目录，不让整条任务失败 */
+function resolveDownloadDir(workdir: string, log?: (s: string) => void): { dir: string; custom: boolean } {
+  const info = downloadDirInfo()
+  if (!info.custom) return { dir: workdir, custom: false }
+  try {
+    fs.accessSync(info.dir, fs.constants.W_OK)
+    return { dir: info.dir, custom: true }
+  } catch (e: any) {
+    log?.(`下载目录不可用（${info.dir}），本次退回临时目录：${e?.message || e}`)
+    return { dir: workdir, custom: false }
+  }
 }
 
 /**

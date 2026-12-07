@@ -133,9 +133,9 @@ export function toMarkdown(t: Transcript): string {
     ''
   ].join('\n')
 
-  // 按段落输出，每段带时间戳，方便对照原视频
-  const blocks = (t.paragraphs?.length ? t.paragraphs : []).map(
-    (p) => `**[${ts(p.start)}]** ${p.text}`
+  // 按段落输出，每段带时间戳，方便对照原视频；文档导入的段落没有时间轴（start < 0）就不打时间码
+  const blocks = (t.paragraphs?.length ? t.paragraphs : []).map((p) =>
+    p.start >= 0 ? `**[${ts(p.start)}]** ${p.text}` : p.text
   )
   if (!blocks.length) {
     // 老文稿没有段落结构时退回逐句拼接
@@ -166,6 +166,10 @@ export function toSrt(t: Transcript): string {
 export function exportTranscript(id: string, format: 'md' | 'txt' | 'srt'): { ok: boolean; path?: string; error?: string } {
   const t = getTranscript(id)
   if (!t) return { ok: false, error: '文稿不存在' }
+  if (format === 'srt') {
+    const list = t.sentences?.length ? t.sentences : t.segments
+    if (!list.length) return { ok: false, error: '这篇文稿没有时间轴（文档导入），无法导出字幕' }
+  }
   const s = getSettings()
   const dir = s.outputDir || dirs().exports
   fs.mkdirSync(dir, { recursive: true })
@@ -193,7 +197,25 @@ export interface Chunk {
  */
 export function chunkTranscript(t: Transcript, size = 320, overlap = 80): Chunk[] {
   const chunks: Chunk[] = []
-  const segs = t.segments.filter((s) => s.text.trim())
+  let segs = t.segments.filter((s) => s.text.trim())
+  if (!segs.length) {
+    // 文档导入的文稿没有逐句时间轴：按段落切成伪片段，再走同一套聚合逻辑，
+    // 否则一篇几万字的文档会被塞进一个块里，检索和向量都会被截断。
+    const paras = t.paragraphs?.length ? t.paragraphs : [{ start: 0, end: 0, text: t.text }]
+    const pseudo: Segment[] = []
+    for (const p of paras) {
+      let rest = p.text.trim()
+      while (rest.length > size) {
+        let cut = Math.max(rest.lastIndexOf('。', size), rest.lastIndexOf('. ', size), rest.lastIndexOf('\n', size))
+        if (cut < size * 0.5) cut = size
+        else cut += 1
+        pseudo.push({ start: 0, end: 0, text: rest.slice(0, cut).trim() })
+        rest = rest.slice(cut).trim()
+      }
+      if (rest) pseudo.push({ start: 0, end: 0, text: rest })
+    }
+    segs = pseudo.filter((s) => s.text)
+  }
   if (!segs.length) {
     if (t.text.trim()) {
       chunks.push({

@@ -51,6 +51,12 @@ export interface MediaTask {
   engine?: string
   /** 队列卡片海报的本地路径（缓存目录） */
   poster?: string
+  /**
+   * 下载/导入进本机的原始媒体文件绝对路径。
+   * 在线任务里是 yt-dlp 落盘的音视频；本地任务直接指向用户选的文件。
+   * 关闭「保留下载的音频」时，转写完成会被清理，路径留着方便告知用户它原本在哪。
+   */
+  sourceFile?: string
   logs: TaskLog[]
   createdAt: number
   startedAt?: number
@@ -72,6 +78,10 @@ export interface TaskMeta {
   thumbnail?: string
   /** 识别时使用的语言（多语自动时为检测到的语种） */
   detectedLanguage?: string
+  /** 文稿来自文档导入时的原始格式，例如 PDF / Word / Markdown */
+  importFormat?: string
+  /** 文稿来自文档导入时的原始文件路径 */
+  importedFrom?: string
 }
 
 export interface Segment {
@@ -193,6 +203,11 @@ export interface OnlineSettings {
   fetchThumbnail: boolean
   /** 下载并发（合集批量时生效） */
   maxItems: number
+  /**
+   * 自定义下载目录；空字符串 = 落在临时缓存（每个任务一个子目录），
+   * 转写结束后按 keepAudio 决定是否清理。
+   */
+  downloadDir: string
 }
 
 export interface RagSettings {
@@ -257,6 +272,37 @@ export interface ExportResult {
   ok: boolean
   path?: string
   error?: string
+}
+
+/** 在线下载落盘位置：dir 为当前生效目录，defaultDir 为临时缓存目录 */
+export interface DownloadDirInfo {
+  dir: string
+  defaultDir: string
+  /** 用户是否指定了自定义目录 */
+  custom: boolean
+  keepAudio: boolean
+}
+
+/** 文稿库「导入文档」的单篇结果 */
+export interface DocImportItem {
+  id: string
+  title: string
+  words: number
+  format: string
+}
+
+export interface DocImportResult {
+  ok: boolean
+  created: DocImportItem[]
+  failed: { path: string; error: string }[]
+}
+
+/** 任务源文件定位结果：path 可能是"曾经存在、已被清理"的位置 */
+export interface SourceFileInfo {
+  path: string | null
+  exists: boolean
+  /** 下载/导入的所在目录，文件不在时用它打开父目录 */
+  dir: string | null
 }
 
 export interface AskInput {
@@ -333,6 +379,8 @@ export interface AppApi {
   }
   dialog: {
     pickMedia(): Promise<string[]>
+    /** 文稿库导入：只挑文档，不碰音视频 */
+    pickDocs(): Promise<string[]>
     pickFile(title: string, filters: { name: string; extensions: string[] }[]): Promise<string | null>
     pickDir(): Promise<string | null>
     /** Electron 32+ 已移除 File.path，拖拽文件需要通过 webUtils 取真实路径 */
@@ -352,7 +400,13 @@ export interface AppApi {
     expand(url: string): Promise<{ ok: boolean; items: TaskCreateInput[]; error?: string }>
     /** 队列卡片海报（data URL），没有则 null */
     thumb(id: string): Promise<string | null>
+    /** 这个任务的源文件在哪（在线为下载落盘的音视频，本地为用户选的文件） */
+    sourceFile(id: string): Promise<SourceFileInfo>
     onEvent(cb: (e: ProgressEvent) => void): () => void
+  }
+  /** 文稿库的文档导入（txt / md / docx / pdf …），不经过语音识别 */
+  docs: {
+    import(paths: string[]): Promise<DocImportResult>
   }
   transcripts: {
     list(): Promise<Transcript[]>
@@ -395,6 +449,8 @@ export interface AppApi {
   }
   app: {
     info(): Promise<{ version: string; dataDir: string; electron: string; node: string }>
+    /** 在线下载落盘的位置，用于设置页展示、选择与打开 */
+    downloadDir(): Promise<DownloadDirInfo>
     /** 存储体检：各目录占用 + 三方依赖清单 */
     storage(): Promise<StorageReport>
     /** 清空 cache（临时音频、帧图缩略图），返回释放的字节数 */

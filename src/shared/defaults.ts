@@ -36,7 +36,9 @@ export function createDefaultSettings(dataDir = ''): AppSettings {
       // 默认最低画质：只取音轨，体积最小、下载最快
       downloadQuality: 'audio',
       fetchThumbnail: true,
-      maxItems: 30
+      maxItems: 30,
+      // 留空 = 下到临时缓存，转写完成后按 keepAudio 清理
+      downloadDir: ''
     },
     rag: {
       embedProvider: 'auto',

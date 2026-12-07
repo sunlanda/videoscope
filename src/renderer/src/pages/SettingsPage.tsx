@@ -19,10 +19,11 @@ import {
   Sliders,
   Sparkles,
   Terminal,
+  X,
   XCircle,
   Zap
 } from 'lucide-react'
-import type { AppSettings, DownloadQuality, ModelDownloadState, StorageReport, ThemeName } from '@shared/types'
+import type { AppSettings, DownloadDirInfo, DownloadQuality, ModelDownloadState, StorageReport, ThemeName } from '@shared/types'
 import { api, isDesktop } from '../lib/api'
 import { useApp } from '../lib/store'
 import { fmtBytes } from '../lib/utils'
@@ -70,6 +71,8 @@ export default function SettingsPage() {
   const [proping, setProping] = useState(false)
   const [storage, setStorage] = useState<StorageReport | null>(null)
   const [cleaning, setCleaning] = useState(false)
+  /** 在线下载落盘目录：dir 为当前生效目录，custom 表示用户是否自定义 */
+  const [dlDir, setDlDir] = useState<DownloadDirInfo | null>(null)
 
   /** 向量 / 问答两套接口的探测与测试状态 */
   const [chatModels, setChatModels] = useState<string[]>([])
@@ -84,6 +87,7 @@ export default function SettingsPage() {
     void api.models.list().then(setModels)
     void api.app.info().then(setInfo)
     void api.app.storage().then(setStorage)
+    void api.app.downloadDir().then(setDlDir)
     const off = api.models.onProgress((s) => {
       setModels((list) => {
         const next = list.filter((m) => m.name !== s.name)
@@ -187,6 +191,7 @@ export default function SettingsPage() {
   const save = async () => {
     await saveSettings(draft)
     toast('设置已保存', 'ok')
+    void api.app.downloadDir().then(setDlDir)
     setProping(true)
     await probe(true)
     setProping(false)
@@ -195,6 +200,12 @@ export default function SettingsPage() {
   const pickDir = async (key: 'outputDir' | 'dataDir') => {
     const p = await api.dialog.pickDir()
     if (p) upd(key, p)
+  }
+
+  /** 在线下载目录：选完先写进草稿，点保存才生效 */
+  const pickDownloadDir = async () => {
+    const p = await api.dialog.pickDir()
+    if (p) updSub('online', { downloadDir: p })
   }
 
   const pickFile = async (kind: 'ffmpeg' | 'cli' | 'ytdlp' | 'cookie') => {
@@ -343,7 +354,11 @@ export default function SettingsPage() {
                 <div className="mt14">
                   <ToggleRow
                     title="保留下载的音频"
-                    desc="关闭后，任务完成会清理临时目录，节省磁盘"
+                    desc={
+                      draft.online.downloadDir.trim()
+                        ? '自定义下载目录已生效，文件直接留在那里，不受这个开关影响'
+                        : '关闭后，任务完成会清理临时目录，节省磁盘'
+                    }
                     checked={draft.keepAudio}
                     onChange={(v) => upd('keepAudio', v)}
                   />
@@ -694,6 +709,56 @@ export default function SettingsPage() {
                     />
                   </Field>
                 </div>
+
+                {/* 下载落盘位置：可自定义目录，留空则用临时缓存 */}
+                <Field
+                  label="下载位置"
+                  style={{ marginTop: 14 }}
+                  hint={
+                    draft.online.downloadDir.trim()
+                      ? '视频 / 音频直接下到这个文件夹，文件名用视频标题；转写结束后不会删除'
+                      : '留空 = 下到临时缓存（cache/tasks 下每个任务一个子目录），转写完成后自动清理'
+                  }
+                >
+                  <div className="row">
+                    <Input
+                      value={draft.online.downloadDir}
+                      onChange={(e) => updSub('online', { downloadDir: e.target.value })}
+                      placeholder={dlDir?.defaultDir || '默认：临时缓存'}
+                      spellCheck={false}
+                      style={{ fontFamily: 'var(--mono)', fontSize: 11.5 }}
+                      title={draft.online.downloadDir || dlDir?.defaultDir}
+                    />
+                    <Button size="sm" icon={<FolderOpen size={13} />} onClick={() => void pickDownloadDir()}>
+                      选择
+                    </Button>
+                    <Tooltip content="在访达 / 资源管理器中打开">
+                      <span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          icon={<FolderOpen size={13} />}
+                          disabled={!(draft.online.downloadDir.trim() || dlDir?.dir)}
+                          onClick={() => void api.shell.openPath(draft.online.downloadDir.trim() || dlDir?.dir || '')}
+                        >
+                          打开
+                        </Button>
+                      </span>
+                    </Tooltip>
+                    {!!draft.online.downloadDir.trim() && (
+                      <Tooltip content="恢复默认（临时缓存）">
+                        <span>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            icon={<X size={13} />}
+                            onClick={() => updSub('online', { downloadDir: '' })}
+                          />
+                        </span>
+                      </Tooltip>
+                    )}
+                  </div>
+                </Field>
                 <div className="mt14">
                   <ToggleRow
                     title="优先使用平台字幕"

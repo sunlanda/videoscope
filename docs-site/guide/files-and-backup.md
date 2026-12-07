@@ -20,7 +20,8 @@ video-analysis/
 ├── settings.json        配置（含 API Key，别发给别人）
 ├── bin/                 自动下载的 yt-dlp
 ├── cache/               临时文件，随便删
-│   ├── tasks/           转写用的 wav，任务结束自动删
+│   ├── tasks/           每个任务一个子目录：下载的音视频 + 转写用的 wav
+│   │                    （在设置里指定了「下载位置」时，音视频会挪到那个目录）
 │   └── thumbs/          队列封面小图
 └── data/                你的全部资产
     ├── tasks.json       任务队列记录

@@ -821,6 +821,32 @@ textarea {
   letter-spacing: 0.2px;
 }
 
+/* 文稿库拖入文档时的全屏提示（页面本身不是投放区，只做视觉反馈） */
+.drop-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+}
+
+.drop-mask-inner {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 34px 52px;
+  border-radius: var(--r-lg);
+  border: 1.5px dashed var(--accent);
+  background: var(--panel);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: var(--shadow-m), 0 0 0 6px var(--accent-soft);
+}
+
 /* 进度条 */
 .progress {
   position: relative;
